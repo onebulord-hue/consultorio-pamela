@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore'
 import { firebaseConfig, ROLES, STATUS } from '../config'
 
-const app = initializeApp(firebaseConfig)
+export const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 auth.languageCode = 'pt'
 export const fs = getFirestore(app)

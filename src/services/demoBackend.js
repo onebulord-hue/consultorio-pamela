@@ -2,7 +2,7 @@
 // no localStorage deste navegador. Serve para testar o fluxo sem nuvem.
 import { ROLES, STATUS } from '../config'
 
-const KEY = 'consultorio_demo_db_v1'
+const KEY = 'consultorio_demo_db_v2'
 const SESSION = 'consultorio_demo_session'
 const listeners = new Set()
 
@@ -22,9 +22,33 @@ function seed() {
       'u-novo': { ...base('u-novo', 'Novo Paciente', 'novo@demo.com', ROLES.PACIENTE, STATUS.PENDENTE), cpf: '11144477735' },
     },
     cpfs: { '52998224725': 'u-pac', '11144477735': 'u-novo' },
-    availability: { 'u-pamela': { semana, duracaoMin: 50, modalidades: ['online', 'presencial'] } },
-    appointments: {},
+    availability: { 'u-pamela': { semana, duracaoMin: 50, modalidades: ['online', 'presencial'], bloqueios: [] } },
+    appointments: exemplos(semana),
   }
+}
+
+// Consultas de exemplo espalhadas por esta semana e a próxima
+function exemplos(semana) {
+  const nomes = ['Paciente Exemplo', 'Ana Souza', 'Bruno Lima', 'Carla Mendes', 'Diego Rocha', 'Elisa Prado', 'Fábio Nunes']
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const res = {}
+  let k = 0
+  for (let i = -3; i <= 10; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i)
+    const horas = semana[d.getDay()] || []
+    horas.forEach((h, j) => {
+      if ((i * 7 + j * 3) % 5 > 1) return
+      const nome = nomes[k++ % nomes.length]
+      const data = iso(d)
+      const passada = i < 0
+      const status = passada ? (k % 6 === 0 ? 'faltou' : 'realizado') : (i > 1 && k % 3 === 0 ? 'solicitado' : 'confirmado')
+      const id = `u-pamela_${data}_${h.replace(':', '')}`
+      res[id] = { id, psicologaId: 'u-pamela', data, hora: h, modalidade: k % 3 ? 'online' : 'presencial', duracaoMin: 50,
+        pacienteId: nome === 'Paciente Exemplo' ? 'u-pac' : 'u-ex' + (k % nomes.length), pacienteNome: nome, pacienteTelefone: '11987654321',
+        observacao: status === 'solicitado' && k % 2 ? 'Gostaria de conversar sobre ansiedade no trabalho.' : '', status, criadoEm: new Date().toISOString() }
+    })
+  }
+  return res
 }
 
 const load = () => {

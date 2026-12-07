@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { perfil } from '../content/perfil'
 import { Logo, FaixaDemo } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { BalaoAssistente } from '../components/Assistente'
 
 const whats = (msg) => `https://wa.me/${perfil.whatsapp}?text=${encodeURIComponent(msg)}`
 
@@ -155,6 +156,7 @@ export default function Landing() {
           Este site não oferece atendimento de urgência. Em caso de crise, ligue para o CVV (188) ou SAMU (192).
         </p>
       </footer>
+      <BalaoAssistente />
     </div>
   )
 }

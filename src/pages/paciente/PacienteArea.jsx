@@ -1,17 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom'
-import { api, horariosLivres, dataLonga, hojeIso, DIAS } from '../../services/api'
+import {
+  Home, CalendarPlus, Sparkles, Star, User, Video, MapPin, Clock, ChevronLeft, ChevronRight,
+  CalendarDays, MessageCircle, Check, Hourglass, CalendarCheck,
+} from 'lucide-react'
+import {
+  api, horariosLivres, dataLonga, hojeIso, MESES, deIso, gradeMes, periodo, emQuanto, fimSessao, isoData,
+} from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
-import { Shell, Selo, Vazio, Alerta, Carregando, Campo, linkWhats } from '../../components/ui'
+import {
+  Shell, Selo, Vazio, Alerta, Carregando, Campo, Botao, Sheet, Cabecalho, Segmentado, useFeedback, linkWhats,
+} from '../../components/ui'
+import { ChatAssistente, TopoAssistente } from '../../components/Assistente'
 import { perfil } from '../../content/perfil'
 import { formatarTelefone, formatarCpf } from '../../services/validacao'
 import Verificacao from './Verificacao'
 
 const ABAS = [
-  { para: '/paciente', rotulo: 'Início', icone: '⌂', end: true },
-  { para: '/paciente/agendar', rotulo: 'Agendar', icone: '＋' },
-  { para: '/paciente/planos', rotulo: 'Planos', icone: '✦' },
-  { para: '/paciente/dados', rotulo: 'Meus dados', icone: '☺' },
+  { para: '/paciente', rotulo: 'Início', icone: Home, end: true },
+  { para: '/paciente/agendar', rotulo: 'Agendar', icone: CalendarPlus },
+  { para: '/paciente/assistente', rotulo: 'Assistente', icone: Sparkles },
+  { para: '/paciente/planos', rotulo: 'Planos', icone: Star },
+  { para: '/paciente/dados', rotulo: 'Meus dados', rotuloCurto: 'Perfil', icone: User },
 ]
 
 export default function PacienteArea() {
@@ -23,6 +33,7 @@ export default function PacienteArea() {
       <Routes>
         <Route index element={<Inicio />} />
         <Route path="agendar" element={<Agendar />} />
+        <Route path="assistente" element={<PaginaAssistente />} />
         <Route path="planos" element={<Planos />} />
         <Route path="dados" element={<MeusDados />} />
         <Route path="*" element={<Navigate to="/paciente" replace />} />
@@ -33,26 +44,35 @@ export default function PacienteArea() {
 
 function AguardandoLiberacao() {
   return (
-    <div className="cartao destaque-suave">
+    <div className="cartao aguardando">
+      <span className="aguardando-icone"><Hourglass size={26} /></span>
       <h2>Cadastro em análise</h2>
-      <p>Recebemos seus dados! Assim que a {perfil.nomeCurto} liberar seu acesso, a agenda ficará disponível aqui para você marcar sua consulta.</p>
-      <a className="btn btn-contorno" href={`https://wa.me/${perfil.whatsapp}?text=${encodeURIComponent('Olá! Acabei de me cadastrar no site e gostaria de agendar.')}`} target="_blank" rel="noreferrer">Avisar pelo WhatsApp</a>
+      <p>Recebemos seus dados! Assim que a {perfil.nomeCurto} liberar seu acesso, a agenda aparece aqui para você marcar sua consulta.</p>
+      <div className="botoes-esq">
+        <a className="btn btn-fantasma" href={`https://wa.me/${perfil.whatsapp}?text=${encodeURIComponent('Olá! Acabei de me cadastrar e gostaria de agendar.')}`} target="_blank" rel="noreferrer"><MessageCircle size={18} />Avisar no WhatsApp</a>
+        <Link className="btn btn-fantasma" to="/paciente/assistente"><Sparkles size={18} />Tirar dúvidas</Link>
+      </div>
     </div>
   )
 }
 
+/* ------------------------------- INÍCIO ------------------------------- */
 function Inicio() {
   const { usuario } = useAuth()
+  const { toast, confirmar } = useFeedback()
   const [consultas, setConsultas] = useState(null)
-  const [erro, setErro] = useState('')
-  const carregar = useCallback(() => api.listAppointments({ pacienteId: usuario.uid }).then(setConsultas).catch((e) => setErro(e.message)), [usuario.uid])
+  const carregar = useCallback(() => api.listAppointments({ pacienteId: usuario.uid }).then(setConsultas).catch((e) => toast(e.message, 'erro')), [usuario.uid, toast])
   useEffect(() => { carregar() }, [carregar])
 
   const cancelar = async (c) => {
     const horas = (new Date(`${c.data}T${c.hora}:00`) - new Date()) / 36e5
-    if (horas < 24 && !confirm('Faltam menos de 24h para a sessão. Cancelar mesmo assim? A psicóloga será avisada.')) return
-    if (horas >= 24 && !confirm('Deseja cancelar esta consulta?')) return
-    try { await api.updateAppointmentStatus(c.id, 'cancelado'); carregar() } catch (e) { setErro(e.message) }
+    const ok = await confirmar({
+      titulo: 'Cancelar consulta?',
+      texto: `${dataLonga(c.data)} às ${c.hora}.${horas < 24 ? ' Faltam menos de 24 horas — a psicóloga será avisada.' : ''}`,
+      confirmar: 'Cancelar consulta', cancelar: 'Manter', perigo: true,
+    })
+    if (!ok) return
+    try { await api.updateAppointmentStatus(c.id, 'cancelado'); toast('Consulta cancelada'); carregar() } catch (e) { toast(e.message, 'erro') }
   }
 
   if (consultas === null) return <Carregando />
@@ -60,29 +80,68 @@ function Inicio() {
   const ordenar = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)
   const proximas = consultas.filter((c) => c.data >= hoje && ['solicitado', 'confirmado'].includes(c.status)).sort(ordenar)
   const historico = consultas.filter((c) => !proximas.includes(c)).sort(ordenar).reverse()
+  const [destaque, ...outras] = proximas
 
   return (
     <div className="pagina">
-      <h1>Olá, {usuario.nome.split(' ')[0]}!</h1>
-      <Alerta tipo="erro">{erro}</Alerta>
+      <Cabecalho titulo={`Olá, ${usuario.nome.split(' ')[0]}!`} subtitulo="Que bom ter você por aqui." />
       {usuario.status !== 'aprovado' ? <AguardandoLiberacao /> : (
         <>
-          <div className="titulo-linha"><h2>Próximas consultas</h2><Link to="/paciente/agendar" className="btn btn-primario btn-pequeno">Agendar</Link></div>
-          {proximas.length === 0
-            ? <Vazio titulo="Nenhuma consulta marcada" texto="Escolha um horário que funcione para você."><Link to="/paciente/agendar" className="btn btn-primario">Ver horários</Link></Vazio>
-            : <ul className="lista">{proximas.map((c) => (
-                <li key={c.id} className="item-consulta">
-                  <div className="data-bloco"><strong>{c.hora}</strong><span>{dataLonga(c.data)}</span></div>
-                  <div className="item-info"><Selo status={c.status} /><small>{c.modalidade === 'presencial' ? 'Presencial' : 'Online'}</small></div>
-                  <button className="btn btn-fantasma btn-pequeno" onClick={() => cancelar(c)}>Cancelar</button>
-                </li>))}
-              </ul>}
+          {destaque ? (
+            <div className={'consulta-destaque st-' + destaque.status}>
+              <div className="cd-topo">
+                <span className="cd-rotulo">{destaque.status === 'confirmado' ? 'Sua próxima sessão' : 'Aguardando confirmação'}</span>
+                <span className="cd-quando">{emQuanto(destaque.data, destaque.hora)}</span>
+              </div>
+              <div className="cd-data">
+                <div className="cd-calendario"><small>{MESES[deIso(destaque.data).getMonth()].slice(0, 3)}</small><strong>{deIso(destaque.data).getDate()}</strong></div>
+                <div>
+                  <strong className="cap">{dataLonga(destaque.data)}</strong>
+                  <span><Clock size={15} />{destaque.hora} – {fimSessao(destaque.hora, destaque.duracaoMin)}</span>
+                  <span>{destaque.modalidade === 'presencial' ? <MapPin size={15} /> : <Video size={15} />}{destaque.modalidade === 'presencial' ? perfil.enderecoConsultorio : 'Online — o link chega antes da sessão'}</span>
+                </div>
+              </div>
+              {destaque.status === 'solicitado' && <p className="cd-info">A {perfil.nomeCurto} vai confirmar seu horário em breve. Você será avisado(a).</p>}
+              <div className="cd-acoes">
+                <button className="btn-link claro" onClick={() => cancelar(destaque)}>Cancelar</button>
+              </div>
+            </div>
+          ) : (
+            <div className="cartao convite">
+              <CalendarPlus size={28} />
+              <div><strong>Nenhuma sessão marcada</strong><p className="texto-suave">Escolha um horário que funcione para você.</p></div>
+              <Link to="/paciente/agendar" className="btn btn-primario">Agendar</Link>
+            </div>
+          )}
+
+          <div className="atalhos">
+            <Link to="/paciente/agendar" className="atalho"><CalendarPlus size={22} /><span>Agendar</span></Link>
+            <Link to="/paciente/assistente" className="atalho"><Sparkles size={22} /><span>Assistente</span></Link>
+            <a href={linkWhats(perfil.whatsapp)} target="_blank" rel="noreferrer" className="atalho"><MessageCircle size={22} /><span>WhatsApp</span></a>
+            <Link to="/paciente/dados" className="atalho"><User size={22} /><span>Meus dados</span></Link>
+          </div>
+
+          {outras.length > 0 && (
+            <>
+              <h2 className="titulo-secao">Outras sessões marcadas</h2>
+              <div className="lista-cc">{outras.map((c) => (
+                <div key={c.id} className={`cc st-${c.status}`}>
+                  <div className="cc-hora"><strong>{deIso(c.data).getDate()}</strong><small>{MESES[deIso(c.data).getMonth()].slice(0, 3)}</small></div>
+                  <div className="cc-barra" />
+                  <div className="cc-info"><strong className="cap">{dataLonga(c.data).split(',')[0]} · {c.hora}</strong><small>{c.modalidade === 'presencial' ? 'Presencial' : 'Online'}</small></div>
+                  <Selo status={c.status} />
+                  <button className="btn-link" onClick={() => cancelar(c)}>Cancelar</button>
+                </div>))}
+              </div>
+            </>
+          )}
+
           {historico.length > 0 && (
             <>
-              <h2>Histórico</h2>
-              <ul className="lista compacta">{historico.map((c) => (
-                <li key={c.id} className="item-consulta"><div className="data-bloco"><strong>{c.hora}</strong><span>{dataLonga(c.data)}</span></div><Selo status={c.status} /></li>))}
-              </ul>
+              <h2 className="titulo-secao">Histórico</h2>
+              <div className="hist">{historico.slice(0, 10).map((c) => (
+                <div key={c.id} className="hist-item"><span className="cap">{dataLonga(c.data)} · {c.hora}</span><Selo status={c.status} /></div>
+              ))}</div>
             </>
           )}
         </>
@@ -91,118 +150,183 @@ function Inicio() {
   )
 }
 
+/* ------------------------------- AGENDAR ------------------------------- */
 function Agendar() {
   const { usuario } = useAuth()
   const nav = useNavigate()
+  const { toast } = useFeedback()
   const [psicologas, setPsicologas] = useState(null)
   const [psy, setPsy] = useState('')
   const [disp, setDisp] = useState(null)
   const [livres, setLivres] = useState([])
+  const [mes, setMes] = useState(() => { const d = new Date(); return [d.getFullYear(), d.getMonth()] })
   const [dia, setDia] = useState(null)
   const [hora, setHora] = useState('')
   const [modalidade, setModalidade] = useState('online')
   const [obs, setObs] = useState('')
-  const [erro, setErro] = useState('')
+  const [revisar, setRevisar] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
-  useEffect(() => { api.listPsychologists().then((l) => { setPsicologas(l); if (l[0]) setPsy(l[0].uid) }).catch((e) => setErro(e.message)) }, [])
+  useEffect(() => { api.listPsychologists().then((l) => { setPsicologas(l); if (l[0]) setPsy(l[0].uid) }).catch((e) => toast(e.message, 'erro')) }, [toast])
   useEffect(() => {
     if (!psy) return
     Promise.all([api.getAvailability(psy), api.listBusy(psy)]).then(([d, o]) => {
-      setDisp(d); const l = horariosLivres(d, o); setLivres(l); setDia(l[0]?.data || null); setHora('')
+      setDisp(d); const l = horariosLivres(d, o); setLivres(l)
+      setDia(l[0]?.data || null); setHora('')
+      if (l[0]) { const x = deIso(l[0].data); setMes([x.getFullYear(), x.getMonth()]) }
       setModalidade(d.modalidades?.[0] || 'online')
-    }).catch((e) => setErro(e.message))
-  }, [psy])
+    }).catch((e) => toast(e.message, 'erro'))
+  }, [psy, toast])
+
+  const mapa = useMemo(() => Object.fromEntries(livres.map((l) => [l.data, l.horas])), [livres])
 
   if (usuario.status !== 'aprovado') return <div className="pagina"><AguardandoLiberacao /></div>
-  if (psicologas === null) return <Carregando />
-  if (!psicologas.length) return <div className="pagina"><Vazio titulo="Agenda indisponível" texto="Nenhuma psicóloga com agenda aberta no momento." /></div>
+  if (psicologas === null || (psy && !disp)) return <Carregando />
+  if (!psicologas.length) return <div className="pagina"><Vazio icone={CalendarDays} titulo="Agenda indisponível" texto="Nenhuma agenda aberta no momento." /></div>
 
   const marcar = async () => {
-    setErro(''); setEnviando(true)
+    setEnviando(true)
     try {
       await api.createAppointment({ psicologaId: psy, data: dia, hora, modalidade, observacao: obs.trim(), duracaoMin: disp.duracaoMin || 50 })
+      toast('Pedido enviado! Você será avisado(a) quando for confirmado.')
       nav('/paciente')
-    } catch (e) { setErro(e.message) } finally { setEnviando(false) }
+    } catch (e) { toast(e.message, 'erro'); setRevisar(false) } finally { setEnviando(false) }
   }
-  const horasDoDia = livres.find((l) => l.data === dia)?.horas || []
+
+  const [ano, m] = mes
+  const hoje = hojeIso()
+  const horas = mapa[dia] || []
+  const grupos = horas.reduce((g, h) => { (g[periodo(h)] ||= []).push(h); return g }, {})
+  const limite = livres.length ? livres[livres.length - 1].data : hoje
+  const podeVoltar = isoData(new Date(ano, m, 1)) > hoje
+  const podeAvancar = isoData(new Date(ano, m + 1, 1)) <= limite
 
   return (
     <div className="pagina">
-      <h1>Agendar consulta</h1>
+      <Cabecalho titulo="Agendar consulta" subtitulo={`Sessões de ${disp.duracaoMin || 50} minutos`} />
       {psicologas.length > 1 && (
         <Campo rotulo="Psicóloga"><select value={psy} onChange={(e) => setPsy(e.target.value)}>{psicologas.map((p) => <option key={p.uid} value={p.uid}>{p.nome}</option>)}</select></Campo>
       )}
-      {!disp ? <Carregando /> : livres.length === 0 ? <Vazio titulo="Sem horários livres" texto="Não há horários disponíveis nas próximas 3 semanas. Tente novamente mais tarde ou fale pelo WhatsApp." /> : (
-        <>
-          <h2 className="sub">1. Escolha o dia</h2>
-          <div className="dias-scroll">
-            {livres.map((l) => {
-              const d = new Date(l.data + 'T00:00:00')
-              return (
-                <button key={l.data} className={'dia' + (dia === l.data ? ' sel' : '')} onClick={() => { setDia(l.data); setHora('') }}>
-                  <small>{DIAS[d.getDay()].slice(0, 3)}</small><strong>{d.getDate()}</strong><small>{d.toLocaleDateString('pt-BR', { month: 'short' })}</small>
-                </button>
-              )
-            })}
+      {livres.length === 0 ? (
+        <Vazio icone={CalendarDays} titulo="Sem horários livres" texto="Não há horários disponíveis nas próximas semanas. Fale com a psicóloga pelo WhatsApp.">
+          <a className="btn btn-fantasma" href={linkWhats(perfil.whatsapp)} target="_blank" rel="noreferrer"><MessageCircle size={18} />WhatsApp</a>
+        </Vazio>
+      ) : (
+        <div className="agendar-grade">
+          <div className="cartao calendario">
+            <div className="cal-topo">
+              <button className="icone-btn" disabled={!podeVoltar} onClick={() => setMes(m === 0 ? [ano - 1, 11] : [ano, m - 1])} aria-label="Mês anterior"><ChevronLeft size={20} /></button>
+              <strong className="cap">{MESES[m]} {ano}</strong>
+              <button className="icone-btn" disabled={!podeAvancar} onClick={() => setMes(m === 11 ? [ano + 1, 0] : [ano, m + 1])} aria-label="Próximo mês"><ChevronRight size={20} /></button>
+            </div>
+            <div className="cal-grade">
+              {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((n, i) => <span key={i} className="cal-cab">{n}</span>)}
+              {gradeMes(ano, m).map((iso) => {
+                const fora = deIso(iso).getMonth() !== m
+                const tem = !!mapa[iso]
+                return (
+                  <button key={iso} disabled={!tem || fora} className={'cal-dia' + (fora ? ' fora' : '') + (tem ? ' tem' : '') + (iso === dia ? ' sel' : '') + (iso === hoje ? ' hoje' : '')}
+                    onClick={() => { setDia(iso); setHora('') }}>{deIso(iso).getDate()}</button>
+                )
+              })}
+            </div>
+            <p className="cal-legenda"><i /> dias com horário livre</p>
           </div>
-          <h2 className="sub">2. Escolha o horário</h2>
-          <div className="horas">{horasDoDia.map((h) => <button key={h} className={'hora' + (hora === h ? ' sel' : '')} onClick={() => setHora(h)}>{h}</button>)}</div>
-          {disp.modalidades?.length > 1 && (
-            <>
-              <h2 className="sub">3. Modalidade</h2>
-              <div className="segmentado">{disp.modalidades.map((m) => <button key={m} className={modalidade === m ? 'sel' : ''} onClick={() => setModalidade(m)}>{m === 'online' ? 'Online' : 'Presencial'}</button>)}</div>
-            </>
-          )}
-          <Campo rotulo="Quer contar algo antes da sessão? (opcional)"><textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} /></Campo>
-          <Alerta tipo="erro">{erro}</Alerta>
-          <div className="barra-confirmar">
-            <span>{hora ? <><strong>{dataLonga(dia)}</strong> às <strong>{hora}</strong></> : 'Selecione um horário'}</span>
-            <button className="btn btn-primario" disabled={!hora || enviando} onClick={marcar}>{enviando ? 'Enviando…' : 'Solicitar horário'}</button>
+
+          <div className="cartao horarios-livres">
+            {dia ? (
+              <>
+                <h3 className="cap">{dataLonga(dia)}</h3>
+                {Object.entries(grupos).map(([p, hs]) => (
+                  <div key={p} className="grupo-horas">
+                    <small>{p}</small>
+                    <div className="chips">{hs.map((h) => <button key={h} className={'chip-hora grande' + (hora === h ? ' sel' : '')} onClick={() => setHora(h)}>{h}</button>)}</div>
+                  </div>
+                ))}
+                {disp.modalidades?.length > 1 && (
+                  <div className="grupo-horas"><small>Modalidade</small>
+                    <Segmentado valor={modalidade} onChange={setModalidade} opcoes={disp.modalidades.map((x) => [x, x === 'online' ? 'Online' : 'Presencial'])} />
+                  </div>
+                )}
+                <Botao className="btn-bloco" disabled={!hora} icone={Check} onClick={() => setRevisar(true)}>
+                  {hora ? `Continuar com ${hora}` : 'Escolha um horário'}
+                </Botao>
+              </>
+            ) : <Vazio icone={CalendarDays} titulo="Escolha um dia" texto="Toque em um dia destacado no calendário." />}
           </div>
-        </>
+        </div>
       )}
+
+      <Sheet aberto={revisar} onFechar={() => setRevisar(false)} titulo="Confirme seu pedido">
+        <div className="resumo-pedido">
+          <div><CalendarCheck size={20} /><span className="cap">{dia && dataLonga(dia)}</span></div>
+          <div><Clock size={20} /><span>{hora} – {hora && fimSessao(hora, disp?.duracaoMin)}</span></div>
+          <div>{modalidade === 'presencial' ? <MapPin size={20} /> : <Video size={20} />}<span>{modalidade === 'presencial' ? 'Presencial' : 'Online'}</span></div>
+        </div>
+        <Campo rotulo="Quer contar algo antes da sessão? (opcional)"><textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} placeholder="Ex.: é minha primeira vez na terapia" /></Campo>
+        <p className="texto-suave pequeno">O horário fica reservado para você e a {perfil.nomeCurto} confirma em seguida.</p>
+        <div className="sheet-acoes">
+          <Botao variante="fantasma" onClick={() => setRevisar(false)}>Voltar</Botao>
+          <Botao icone={Check} carregando={enviando} onClick={marcar}>Solicitar horário</Botao>
+        </div>
+      </Sheet>
     </div>
   )
 }
 
-function Planos() {
+/* ------------------------------ ASSISTENTE ------------------------------ */
+function PaginaAssistente() {
+  const { usuario } = useAuth()
   return (
-    <div className="pagina">
-      <h1>Planos de acompanhamento</h1>
-      <div className="cartao em-construcao">
-        <span className="selo selo-amarelo">Em construção</span>
-        <h2>Acompanhamento individual com chat</h2>
-        <p>Em breve você poderá contratar um plano para conversar com a psicóloga pelo chat entre as sessões, receber exercícios e materiais personalizados e acompanhar sua evolução.</p>
-        <ul className="lista-check"><li>Chat seguro com a psicóloga</li><li>Exercícios e registros entre sessões</li><li>Lembretes e materiais personalizados</li></ul>
+    <div className="pagina pagina-chat">
+      <div className="cartao chat-cartao">
+        <TopoAssistente />
+        <ChatAssistente nomePaciente={usuario.nome} />
       </div>
     </div>
   )
 }
 
+/* -------------------------------- PLANOS -------------------------------- */
+function Planos() {
+  return (
+    <div className="pagina">
+      <Cabecalho titulo="Planos de acompanhamento" />
+      <div className="cartao em-construcao">
+        <span className="selo selo-amarelo"><i />Em breve</span>
+        <h2>Acompanhamento individual com chat</h2>
+        <p className="texto-suave">Você poderá contratar um plano para conversar com a psicóloga entre as sessões, receber exercícios e materiais personalizados e acompanhar sua evolução.</p>
+        <ul className="lista-check"><li><Check size={18} />Chat seguro com a psicóloga</li><li><Check size={18} />Exercícios e registros entre sessões</li><li><Check size={18} />Lembretes e materiais personalizados</li></ul>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------ MEUS DADOS ------------------------------ */
 function MeusDados() {
   const { usuario } = useAuth()
+  const { toast } = useFeedback()
   const [f, setF] = useState({ nome: usuario.nome, ...usuario.endereco, emergNome: usuario.contatoEmergencia?.nome || '', emergTel: usuario.contatoEmergencia?.telefone || '' })
-  const [msg, setMsg] = useState(''); const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const salvar = async (e) => {
-    e.preventDefault(); setMsg(''); setErro('')
+    e.preventDefault(); setSalvando(true)
     try {
       await api.updateMyProfile({ nome: f.nome, endereco: { cep: f.cep || '', rua: f.rua || '', numero: f.numero || '', complemento: f.complemento || '', bairro: f.bairro || '', cidade: f.cidade || '', uf: f.uf || '' },
         contatoEmergencia: { nome: f.emergNome, telefone: f.emergTel.replace(/\D/g, '') } })
-      setMsg('Dados atualizados.')
-    } catch (err) { setErro(err.message) }
+      toast('Dados atualizados')
+    } catch (err) { toast(err.message, 'erro') } finally { setSalvando(false) }
   }
   return (
     <div className="pagina estreita">
-      <h1>Meus dados</h1>
+      <Cabecalho titulo="Meus dados" />
       <div className="cartao dados-fixos">
         <p><span>CPF</span>{usuario.cpf ? formatarCpf(usuario.cpf) : '—'}</p>
         <p><span>E-mail</span>{usuario.email} {usuario.emailVerificado && <em className="ok">✓ confirmado</em>}</p>
         <p><span>Celular</span>{formatarTelefone(usuario.telefone)} {usuario.telefoneVerificado && <em className="ok">✓ confirmado</em>}</p>
         <small className="texto-suave">Para alterar CPF, e-mail ou celular, fale com a psicóloga.</small>
       </div>
-      <form className="form" onSubmit={salvar}>
+      <form className="form cartao" onSubmit={salvar}>
         <Campo rotulo="Nome completo"><input value={f.nome} onChange={(e) => set('nome', e.target.value)} /></Campo>
         <div className="linha-2">
           <Campo rotulo="Rua"><input value={f.rua || ''} onChange={(e) => set('rua', e.target.value)} /></Campo>
@@ -217,10 +341,8 @@ function MeusDados() {
           <Campo rotulo="Nome"><input value={f.emergNome} onChange={(e) => set('emergNome', e.target.value)} /></Campo>
           <Campo rotulo="Telefone"><input value={formatarTelefone(f.emergTel)} onChange={(e) => set('emergTel', e.target.value)} /></Campo>
         </div>
-        <Alerta tipo="sucesso">{msg}</Alerta><Alerta tipo="erro">{erro}</Alerta>
-        <button className="btn btn-primario">Salvar</button>
+        <Botao carregando={salvando}>Salvar alterações</Botao>
       </form>
-      <p className="texto-suave">Precisa falar com a psicóloga? <a href={linkWhats(perfil.whatsapp)} target="_blank" rel="noreferrer">WhatsApp</a></p>
     </div>
   )
 }

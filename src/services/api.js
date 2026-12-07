@@ -21,13 +21,15 @@ export function dataLonga(iso) {
 export const dataCurta = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
 /** Gera os horários livres dos próximos `dias` dias a partir da disponibilidade semanal. */
-export function horariosLivres(disp, ocupados, dias = 21) {
+export function horariosLivres(disp, ocupados, dias = 45) {
   const ocupado = new Set(ocupados.map((o) => `${o.data} ${o.hora}`))
+  const bloqueados = new Set(disp.bloqueios || [])
   const agora = new Date()
   const res = []
   for (let i = 0; i < dias; i++) {
     const d = new Date(); d.setDate(d.getDate() + i)
     const iso = isoData(d)
+    if (bloqueados.has(iso)) continue
     const horas = (disp.semana?.[d.getDay()] || []).filter((h) => {
       if (ocupado.has(`${iso} ${h}`)) return false
       const [hh, mm] = h.split(':').map(Number)
@@ -40,9 +42,34 @@ export function horariosLivres(disp, ocupados, dias = 21) {
 }
 
 export const STATUS_CONSULTA = {
-  solicitado: { rotulo: 'Aguardando confirmação', cor: 'amarelo' },
+  solicitado: { rotulo: 'Aguardando', cor: 'amarelo' },
   confirmado: { rotulo: 'Confirmada', cor: 'verde' },
-  realizado: { rotulo: 'Realizada', cor: 'cinza' },
+  realizado: { rotulo: 'Realizada', cor: 'azul' },
   cancelado: { rotulo: 'Cancelada', cor: 'vermelho' },
-  faltou: { rotulo: 'Não compareceu', cor: 'vermelho' },
+  faltou: { rotulo: 'Faltou', cor: 'vermelho' },
 }
+
+// ---------- calendário ----------
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+export const deIso = (iso) => new Date(iso + 'T00:00:00')
+export const somarDias = (iso, n) => { const d = deIso(iso); d.setDate(d.getDate() + n); return isoData(d) }
+/** Segunda-feira da semana da data. */
+export const inicioSemana = (iso) => { const d = deIso(iso); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return isoData(d) }
+export const diasDaSemana = (iso) => Array.from({ length: 7 }, (_, i) => somarDias(inicioSemana(iso), i))
+/** Grade do mês (semanas começando na segunda), com dias de fora do mês. */
+export function gradeMes(ano, mes) {
+  const primeiro = isoData(new Date(ano, mes, 1))
+  const inicio = inicioSemana(primeiro)
+  return Array.from({ length: 42 }, (_, i) => somarDias(inicio, i))
+}
+export const periodo = (h) => { const n = Number(h.slice(0, 2)); return n < 12 ? 'Manhã' : n < 18 ? 'Tarde' : 'Noite' }
+export const minutosAte = (iso, hora) => Math.round((new Date(`${iso}T${hora}:00`) - new Date()) / 60000)
+export function emQuanto(iso, hora) {
+  const m = minutosAte(iso, hora)
+  if (m < 0) return m > -60 ? 'agora' : 'passou'
+  if (m < 60) return `em ${m} min`
+  if (m < 24 * 60) return `em ${Math.round(m / 60)} h`
+  const d = Math.round(m / 1440)
+  return d === 1 ? 'amanhã' : `em ${d} dias`
+}
+export const fimSessao = (hora, min = 50) => { const [h, m] = hora.split(':').map(Number); const t = h * 60 + m + min; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }

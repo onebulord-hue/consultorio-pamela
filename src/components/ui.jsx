@@ -1,21 +1,75 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useNavigate } from 'react-router-dom'
+import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox } from 'lucide-react'
 import { api, STATUS_CONSULTA } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { MODO_DEMO, TARGET } from '../config'
 import { perfil } from '../content/perfil'
 
+/* ------------------------------------------------------------------ */
+/* Avisos (toast) e confirmação em janela, no lugar do alert/confirm   */
+/* ------------------------------------------------------------------ */
+const FeedbackCtx = createContext(null)
+export const useFeedback = () => useContext(FeedbackCtx)
+
+export function FeedbackProvider({ children }) {
+  const [toasts, setToasts] = useState([])
+  const [dialogo, setDialogo] = useState(null)
+
+  const toast = useCallback((texto, tipo = 'sucesso') => {
+    const id = Math.random()
+    setToasts((t) => [...t, { id, texto, tipo }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500)
+  }, [])
+
+  const confirmar = useCallback((opcoes) => new Promise((resolve) => setDialogo({ ...opcoes, resolve })), [])
+  const fechar = (v) => { dialogo?.resolve(v); setDialogo(null) }
+  const Icone = { sucesso: CheckCircle2, erro: AlertCircle, info: Info }
+
+  return (
+    <FeedbackCtx.Provider value={{ toast, confirmar }}>
+      {children}
+      <div className="toasts" aria-live="polite">
+        {toasts.map((t) => { const I = Icone[t.tipo] || Info; return <div key={t.id} className={`toast toast-${t.tipo}`}><I size={18} />{t.texto}</div> })}
+      </div>
+      {dialogo && (
+        <Sheet aberto onFechar={() => fechar(false)} titulo={dialogo.titulo} pequeno>
+          {dialogo.texto && <p className="texto-suave">{dialogo.texto}</p>}
+          <div className="sheet-acoes">
+            <Botao variante="fantasma" onClick={() => fechar(false)}>{dialogo.cancelar || 'Voltar'}</Botao>
+            <Botao variante={dialogo.perigo ? 'perigo' : 'primario'} onClick={() => fechar(true)}>{dialogo.confirmar || 'Confirmar'}</Botao>
+          </div>
+        </Sheet>
+      )}
+    </FeedbackCtx.Provider>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Peças básicas                                                       */
+/* ------------------------------------------------------------------ */
+export function Botao({ variante = 'primario', tamanho, icone: I, children, className = '', carregando, ...props }) {
+  return (
+    <button className={`btn btn-${variante} ${tamanho ? 'btn-' + tamanho : ''} ${className}`} disabled={carregando || props.disabled} {...props}>
+      {carregando ? <span className="spinner pequeno" /> : I && <I size={tamanho === 'pequeno' ? 15 : 18} />}
+      {children}
+    </button>
+  )
+}
+
 export function Carregando({ texto = 'Carregando…' }) {
   return <div className="carregando"><span className="spinner" />{texto}</div>
 }
 
-export function Logo({ para = TARGET === 'app' ? '/painel' : '/' }) {
+export function Esqueleto({ linhas = 3 }) {
+  return <div className="esqueleto">{Array.from({ length: linhas }, (_, i) => <div key={i} className="esq-linha" />)}</div>
+}
+
+export function Logo({ para = TARGET === 'app' ? '/painel' : '/', compacto }) {
   return (
     <Link to={para} className="logo">
       <span className="logo-marca">{perfil.nomeCurto[0]}</span>
-      <span>
-        <strong>{perfil.nomeCurto}</strong>
-        <small>{perfil.titulo}</small>
-      </span>
+      {!compacto && <span><strong>{perfil.nomeCurto}</strong><small>{perfil.titulo}</small></span>}
     </Link>
   )
 }
@@ -24,49 +78,28 @@ export function FaixaDemo() {
   if (!MODO_DEMO) return null
   return (
     <div className="faixa-demo">
-      Modo demonstração: os dados ficam só neste navegador.{' '}
-      <button className="btn-link" onClick={() => { api.resetDemo(); location.hash = '#/entrar' }}>Reiniciar dados</button>
+      Modo demonstração — dados só neste aparelho.{' '}
+      <button className="btn-link" onClick={() => { api.resetDemo(); location.hash = '#/entrar'; location.reload() }}>Reiniciar</button>
     </div>
   )
 }
 
-/** Estrutura das áreas logadas: topo + abas (embaixo no celular). */
-export function Shell({ abas, children }) {
-  const { usuario } = useAuth()
-  const nav = useNavigate()
-  const sair = async () => { await api.signOut(); nav('/entrar') }
-  const papel = { admin: 'Administrador', psicologa: 'Psicóloga', paciente: 'Paciente' }[usuario.role]
-  return (
-    <div className="shell">
-      <FaixaDemo />
-      <header className="shell-topo">
-        <Logo />
-        <div className="shell-usuario">
-          <span className="shell-nome">{usuario.nome?.split(' ')[0]} <small>{papel}</small></span>
-          <button className="btn btn-fantasma btn-pequeno" onClick={sair}>Sair</button>
-        </div>
-      </header>
-      <nav className="abas">
-        {abas.map((a) => (
-          <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'aba' + (isActive ? ' ativa' : '')}>
-            <span className="aba-icone" aria-hidden>{a.icone}</span>{a.rotulo}
-            {a.badge > 0 && <span className="badge">{a.badge}</span>}
-          </NavLink>
-        ))}
-      </nav>
-      <main className="shell-conteudo">{children}</main>
-    </div>
-  )
+export function Avatar({ nome = '?', tamanho = 40, cor }) {
+  const iniciais = nome.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+  const paleta = ['#3b6e5f', '#7a6bb0', '#c9785a', '#4a7fa8', '#9a7b3d', '#a35d7a']
+  const c = cor || paleta[[...nome].reduce((s, ch) => s + ch.charCodeAt(0), 0) % paleta.length]
+  return <span className="avatar" style={{ width: tamanho, height: tamanho, background: c + '1f', color: c, fontSize: tamanho * 0.38 }}>{iniciais}</span>
 }
 
 export function Selo({ status }) {
   const s = STATUS_CONSULTA[status] || { rotulo: status, cor: 'cinza' }
-  return <span className={`selo selo-${s.cor}`}>{s.rotulo}</span>
+  return <span className={`selo selo-${s.cor}`}><i />{s.rotulo}</span>
 }
 
-export function Vazio({ titulo, texto, children }) {
+export function Vazio({ icone: I = Inbox, titulo, texto, children }) {
   return (
     <div className="vazio">
+      <span className="vazio-icone"><I size={26} /></span>
       <strong>{titulo}</strong>
       {texto && <p>{texto}</p>}
       {children}
@@ -87,6 +120,109 @@ export function Campo({ rotulo, erro, dica, children }) {
 export function Alerta({ tipo = 'info', children }) {
   if (!children) return null
   return <div className={`alerta alerta-${tipo}`}>{children}</div>
+}
+
+export function Segmentado({ opcoes, valor, onChange }) {
+  return (
+    <div className="segmentado" role="tablist">
+      {opcoes.map(([v, r, n]) => (
+        <button key={v} role="tab" aria-selected={valor === v} className={valor === v ? 'sel' : ''} onClick={() => onChange(v)}>
+          {r}{n !== undefined && <small>{n}</small>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Cabecalho({ titulo, subtitulo, children }) {
+  return (
+    <div className="cabecalho">
+      <div><h1>{titulo}</h1>{subtitulo && <p className="texto-suave cap">{subtitulo}</p>}</div>
+      {children && <div className="cabecalho-acoes">{children}</div>}
+    </div>
+  )
+}
+
+/** Janela: centralizada no computador, "gaveta" de baixo para cima no celular. */
+export function Sheet({ aberto, onFechar, titulo, children, pequeno }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!aberto) return
+    const esc = (e) => e.key === 'Escape' && onFechar()
+    document.addEventListener('keydown', esc)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = '' }
+  }, [aberto, onFechar])
+  if (!aberto) return null
+  return (
+    <div className="sheet-fundo" onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
+      <div className={'sheet' + (pequeno ? ' pequeno' : '')} ref={ref} role="dialog" aria-modal="true">
+        <div className="sheet-alca" />
+        <div className="sheet-topo">
+          <h2>{titulo}</h2>
+          <button className="icone-btn" onClick={onFechar} aria-label="Fechar"><X size={20} /></button>
+        </div>
+        <div className="sheet-corpo">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Estrutura das áreas logadas                                         */
+/* ------------------------------------------------------------------ */
+const PAPEL = { admin: 'Administrador', psicologa: 'Psicóloga', paciente: 'Paciente' }
+
+export function Shell({ abas, children }) {
+  const { usuario } = useAuth()
+  const nav = useNavigate()
+  const { confirmar } = useFeedback()
+  const sair = async () => {
+    if (!(await confirmar({ titulo: 'Sair da conta?', confirmar: 'Sair' }))) return
+    await api.signOut(); nav('/entrar')
+  }
+  return (
+    <div className={'shell' + (abas.length ? '' : ' sem-abas')}>
+      <aside className="lateral">
+        <Logo />
+        <nav className="lateral-nav">
+          {abas.map((a) => (
+            <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'lateral-item' + (isActive ? ' ativo' : '')}>
+              <a.icone size={20} /><span>{a.rotulo}</span>{a.badge > 0 && <b className="badge">{a.badge}</b>}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="lateral-usuario">
+          <Avatar nome={usuario.nome} tamanho={36} />
+          <span><strong>{usuario.nome?.split(' ')[0]}</strong><small>{PAPEL[usuario.role]}</small></span>
+          <button className="icone-btn" onClick={sair} aria-label="Sair" title="Sair"><LogOut size={18} /></button>
+        </div>
+      </aside>
+
+      <div className="principal">
+        <FaixaDemo />
+        <header className="barra-topo">
+          <Logo compacto />
+          <span className="barra-topo-nome">{perfil.nomeCurto}</span>
+          <button className="barra-topo-usuario" onClick={sair} aria-label="Sair">
+            <Avatar nome={usuario.nome} tamanho={34} />
+          </button>
+        </header>
+        <main className="conteudo">{children}</main>
+      </div>
+
+      {abas.length > 0 && (
+        <nav className="nav-inferior">
+          {abas.map((a) => (
+            <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'nav-item' + (isActive ? ' ativo' : '')}>
+              <span className="nav-icone"><a.icone size={22} />{a.badge > 0 && <b className="badge">{a.badge}</b>}</span>
+              <span>{a.rotuloCurto || a.rotulo}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
 }
 
 export const linkWhats = (tel, msg = '') =>

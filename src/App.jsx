@@ -8,7 +8,7 @@ import Cadastro from './pages/Cadastro'
 import PacienteArea from './pages/paciente/PacienteArea'
 import PsicologaArea from './pages/psicologa/PsicologaArea'
 import AdminArea from './pages/admin/AdminArea'
-import { Carregando } from './components/ui'
+import { Carregando, FeedbackProvider } from './components/ui'
 
 const destinoPorPapel = (u) =>
   u.role === ROLES.ADMIN ? '/admin' : u.role === ROLES.PSICOLOGA ? '/psicologa' : '/paciente'
@@ -33,6 +33,7 @@ function Painel() {
 export default function App() {
   return (
     <AuthProvider>
+      <FeedbackProvider>
       <HashRouter>
         <AvisoAtualizacao />
         <Routes>
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </HashRouter>
+      </FeedbackProvider>
     </AuthProvider>
   )
 }
