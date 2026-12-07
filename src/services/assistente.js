@@ -7,7 +7,7 @@ import { perfil } from '../content/perfil'
 export const ASSISTENTE = {
   nome: 'Lia',
   descricao: `Assistente virtual da ${perfil.nomeCurto}`,
-  modelo: import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash',
+  modelo: import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.5-flash',
 }
 
 // "Treinamento" do assistente: edite este texto para ensinar como ele deve atender.
@@ -51,7 +51,8 @@ async function modeloGemini(contexto) {
   chatModel = getGenerativeModel(ai, {
     model: ASSISTENTE.modelo,
     systemInstruction: instrucoes(contexto),
-    generationConfig: { temperature: 0.6, maxOutputTokens: 400 },
+    // O limite inclui o "raciocínio" do modelo; LOW deixa a resposta rápida e completa.
+    generationConfig: { temperature: 0.6, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'LOW' } },
   })
   return chatModel
 }
