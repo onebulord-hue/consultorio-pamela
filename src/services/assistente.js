@@ -7,7 +7,7 @@ import { perfil } from '../content/perfil'
 export const ASSISTENTE = {
   nome: 'Lia',
   descricao: `Assistente virtual da ${perfil.nomeCurto}`,
-  modelo: import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.5-flash',
+  modelo: import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.5-flash-lite',
 }
 
 // "Treinamento" do assistente: edite este texto para ensinar como ele deve atender.
@@ -18,7 +18,7 @@ ${nomePaciente ? `Você está conversando com ${nomePaciente}, paciente cadastra
 
 SEU PAPEL
 - Tirar dúvidas sobre o atendimento: abordagem (${perfil.abordagem}), modalidades (online e presencial), duração (cerca de 50 min), público (${perfil.publico}), como funciona a primeira sessão.
-- Explicar como agendar: criar conta no site/app, confirmar e-mail e celular, aguardar a liberação e escolher o horário na aba "Agendar".
+- Explicar como agendar: criar conta no site/app, confirmar o e-mail (pelo link enviado), aguardar a liberação e escolher o horário na aba "Agendar".
 - Ajudar com remarcação/cancelamento (pela área do paciente, com 24h de antecedência).
 - Encaminhar para a ${perfil.nomeCurto} pelo WhatsApp quando a pessoa pedir para falar com ela, ou quando o assunto for clínico.
 
@@ -78,7 +78,7 @@ export async function responder(historico, contexto = {}) {
 
 function respostaDemo(t) {
   const s = t.toLowerCase()
-  if (/agend|marcar|horário|horario|consulta/.test(s)) return 'Para agendar é simples: crie sua conta, confirme seu e-mail e celular e, assim que seu cadastro for liberado, escolha o dia e o horário na aba "Agendar". Quer que eu explique algum passo?'
+  if (/agend|marcar|horário|horario|consulta/.test(s)) return 'Para agendar é simples: crie sua conta, confirme seu e-mail e, assim que seu cadastro for liberado, escolha o dia e o horário na aba "Agendar". Quer que eu explique algum passo?'
   if (/primeira|como funciona/.test(s)) return `A primeira sessão é um momento para vocês se conhecerem: a ${perfil.nomeCurto} vai entender o que te trouxe e como você está. Dura cerca de 50 minutos, online ou presencial.`
   if (/online|virtual|vídeo|video/.test(s)) return 'Sim! O atendimento online é feito por videochamada, com sigilo, e é regulamentado pelo Conselho Federal de Psicologia.'
   if (/valor|preço|preco|quanto|convênio|convenio/.test(s)) return `Sobre valores e convênios, prefiro confirmar com a ${perfil.nomeCurto} para te passar a informação certinha. Pode chamar no WhatsApp: https://wa.me/${perfil.whatsapp}`

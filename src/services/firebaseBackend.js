@@ -10,9 +10,20 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs,
   onSnapshot, writeBatch, serverTimestamp,
 } from 'firebase/firestore'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { firebaseConfig, ROLES, STATUS } from '../config'
 
 export const app = initializeApp(firebaseConfig)
+
+// App Check: prova ao Google que o pedido veio do nosso site/app (exigido pela IA da Lia).
+// Usa reCAPTCHA (Fraud Defense) com a chave pública do site; domínios liberados:
+// onebulord-hue.github.io e localhost (o app Android roda internamente em https://localhost).
+const chaveRecaptcha = import.meta.env.VITE_RECAPTCHA_SITE_KEY
+if (chaveRecaptcha) {
+  try {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(chaveRecaptcha), isTokenAutoRefreshEnabled: true })
+  } catch (e) { console.warn('App Check não iniciou:', e) }
+}
 export const auth = getAuth(app)
 auth.languageCode = 'pt'
 export const fs = getFirestore(app)
