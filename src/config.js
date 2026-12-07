@@ -15,5 +15,9 @@ export const MODO_DEMO = !firebaseConfig.apiKey
 /** 'app' = aplicativo (sem página de apresentação); 'site' = site completo. */
 export const TARGET = env.VITE_TARGET === 'app' ? 'app' : 'site'
 
+/** Confirmação do celular por código SMS. Desligada: o SMS real exige o plano Blaze (pago).
+ *  O telefone continua obrigatório no cadastro. Para religar: VITE_VERIFICAR_TELEFONE=true no .env */
+export const VERIFICAR_TELEFONE = env.VITE_VERIFICAR_TELEFONE === 'true'
+
 export const ROLES = { ADMIN: 'admin', PSICOLOGA: 'psicologa', PACIENTE: 'paciente' }
 export const STATUS = { PENDENTE: 'pendente', APROVADO: 'aprovado', BLOQUEADO: 'bloqueado' }

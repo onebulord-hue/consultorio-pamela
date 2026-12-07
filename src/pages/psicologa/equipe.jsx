@@ -13,6 +13,7 @@ import {
   Selo, Vazio, Alerta, Carregando, Campo, linkWhats, Avatar, Botao, Sheet, Cabecalho, Segmentado,
   useFeedback,
 } from '../../components/ui'
+import { VERIFICAR_TELEFONE } from '../../config'
 import { formatarCpf, formatarTelefone, idadeEmAnos } from '../../services/validacao'
 
 const ordenar = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)
@@ -432,7 +433,7 @@ export function Pacientes({ podeMudarPapel = false }) {
                 <div><strong>{sel.nome}</strong><span>{PAPEL[sel.role]} · desde {sel.criadoEm ? new Date(sel.criadoEm.seconds ? sel.criadoEm.seconds * 1000 : sel.criadoEm).toLocaleDateString('pt-BR') : '—'}</span></div>
               </div>
               <dl className="ficha">
-                <div><dt>Celular</dt><dd>{formatarTelefone(sel.telefone)} {sel.telefoneVerificado ? <em className="ok">✓ confirmado</em> : <em className="nok">não confirmado</em>}</dd></div>
+                <div><dt>Celular</dt><dd>{formatarTelefone(sel.telefone)} {VERIFICAR_TELEFONE && (sel.telefoneVerificado ? <em className="ok">✓ confirmado</em> : <em className="nok">não confirmado</em>)}</dd></div>
                 <div><dt>E-mail</dt><dd>{sel.email} {sel.emailVerificado ? <em className="ok">✓</em> : <em className="nok">não confirmado</em>}</dd></div>
                 <div><dt>CPF</dt><dd>{sel.cpf ? formatarCpf(sel.cpf) : '—'}</dd></div>
                 <div><dt>Nascimento</dt><dd>{sel.nascimento ? `${deIso(sel.nascimento).toLocaleDateString('pt-BR')} · ${idadeEmAnos(sel.nascimento)} anos` : '—'}</dd></div>

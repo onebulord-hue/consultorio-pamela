@@ -15,6 +15,7 @@ import { ChatAssistente, TopoAssistente } from '../../components/Assistente'
 import { perfil } from '../../content/perfil'
 import { formatarTelefone, formatarCpf } from '../../services/validacao'
 import Verificacao from './Verificacao'
+import { VERIFICAR_TELEFONE } from '../../config'
 
 const ABAS = [
   { para: '/paciente', rotulo: 'Início', icone: Home, end: true },
@@ -26,7 +27,7 @@ const ABAS = [
 
 export default function PacienteArea() {
   const { usuario } = useAuth()
-  const verificado = usuario.emailVerificado && usuario.telefoneVerificado
+  const verificado = usuario.emailVerificado && (!VERIFICAR_TELEFONE || usuario.telefoneVerificado)
   if (!verificado && usuario.role === 'paciente') return <Shell abas={[]}><Verificacao /></Shell>
   return (
     <Shell abas={ABAS}>
@@ -323,7 +324,7 @@ function MeusDados() {
       <div className="cartao dados-fixos">
         <p><span>CPF</span>{usuario.cpf ? formatarCpf(usuario.cpf) : '—'}</p>
         <p><span>E-mail</span>{usuario.email} {usuario.emailVerificado && <em className="ok">✓ confirmado</em>}</p>
-        <p><span>Celular</span>{formatarTelefone(usuario.telefone)} {usuario.telefoneVerificado && <em className="ok">✓ confirmado</em>}</p>
+        <p><span>Celular</span>{formatarTelefone(usuario.telefone)} {VERIFICAR_TELEFONE && usuario.telefoneVerificado &&<em className="ok">✓ confirmado</em>}</p>
         <small className="texto-suave">Para alterar CPF, e-mail ou celular, fale com a psicóloga.</small>
       </div>
       <form className="form cartao" onSubmit={salvar}>

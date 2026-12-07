@@ -3,9 +3,9 @@ import { api } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import { Alerta } from '../../components/ui'
 import { formatarTelefone, telefoneE164 } from '../../services/validacao'
-import { MODO_DEMO } from '../../config'
+import { MODO_DEMO, VERIFICAR_TELEFONE } from '../../config'
 
-/** Confirmação de e-mail e celular (obrigatória para o paciente). */
+/** Confirmação de contatos do paciente. Hoje só o e-mail é obrigatório (SMS desligado em config.js). */
 export default function Verificacao() {
   const { usuario } = useAuth()
   const [msgEmail, setMsgEmail] = useState('')
@@ -36,8 +36,12 @@ export default function Verificacao() {
 
   return (
     <div className="pagina estreita">
-      <h1>Confirme seus contatos</h1>
-      <p className="texto-suave">Para sua segurança e para que a psicóloga consiga falar com você, confirme seu e-mail e seu celular.</p>
+      <h1>{VERIFICAR_TELEFONE ? 'Confirme seus contatos' : 'Confirme seu e-mail'}</h1>
+      <p className="texto-suave">
+        {VERIFICAR_TELEFONE
+          ? 'Para sua segurança e para que a psicóloga consiga falar com você, confirme seu e-mail e seu celular.'
+          : 'Para sua segurança, confirme seu e-mail. Depois disso você já pode usar sua área.'}
+      </p>
 
       <section className={'cartao verificacao' + (usuario.emailVerificado ? ' ok' : '')}>
         <div className="verif-topo"><span className="verif-icone">{usuario.emailVerificado ? '✓' : '1'}</span>
@@ -54,26 +58,28 @@ export default function Verificacao() {
         )}
       </section>
 
-      <section className={'cartao verificacao' + (usuario.telefoneVerificado ? ' ok' : '')}>
-        <div className="verif-topo"><span className="verif-icone">{usuario.telefoneVerificado ? '✓' : '2'}</span>
-          <div><strong>Celular</strong><p>{formatarTelefone(usuario.telefone)}</p></div></div>
-        {!usuario.telefoneVerificado && (
-          <>
-            {!enviado ? (
-              <button className="btn btn-primario" onClick={enviarSms} disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar código por SMS'}</button>
-            ) : (
-              <form className="form linha-codigo" onSubmit={confirmar}>
-                <input className="input-codigo" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="000000" autoComplete="one-time-code" />
-                <button className="btn btn-primario" disabled={ocupado || codigo.length !== 6}>Confirmar</button>
-                <button type="button" className="btn-link" onClick={enviarSms}>Reenviar</button>
-              </form>
-            )}
-            {codigoDemo && <Alerta tipo="info">Modo demonstração — seu código é <strong>{codigoDemo}</strong> (na versão real ele chega por SMS).</Alerta>}
-            <Alerta tipo="erro">{erroTel}</Alerta>
-          </>
-        )}
-      </section>
-      <div id="recaptcha" />
+      {VERIFICAR_TELEFONE && (
+        <section className={'cartao verificacao' + (usuario.telefoneVerificado ? ' ok' : '')}>
+          <div className="verif-topo"><span className="verif-icone">{usuario.telefoneVerificado ? '✓' : '2'}</span>
+            <div><strong>Celular</strong><p>{formatarTelefone(usuario.telefone)}</p></div></div>
+          {!usuario.telefoneVerificado && (
+            <>
+              {!enviado ? (
+                <button className="btn btn-primario" onClick={enviarSms} disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar código por SMS'}</button>
+              ) : (
+                <form className="form linha-codigo" onSubmit={confirmar}>
+                  <input className="input-codigo" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="000000" autoComplete="one-time-code" />
+                  <button className="btn btn-primario" disabled={ocupado || codigo.length !== 6}>Confirmar</button>
+                  <button type="button" className="btn-link" onClick={enviarSms}>Reenviar</button>
+                </form>
+              )}
+              {codigoDemo && <Alerta tipo="info">Modo demonstração — seu código é <strong>{codigoDemo}</strong> (na versão real ele chega por SMS).</Alerta>}
+              <Alerta tipo="erro">{erroTel}</Alerta>
+            </>
+          )}
+          <div id="recaptcha" />
+        </section>
+      )}
     </div>
   )
 }
