@@ -116,8 +116,9 @@ export const firebaseBackend = {
     if (status) patch.status = status
     await updateDoc(doc(fs, 'users', uid), patch)
     // Lista pública só com nome das psicólogas (para o paciente escolher)
-    if (role === ROLES.PSICOLOGA || status) {
-      const u = (await getDoc(doc(fs, 'users', uid))).data()
+    // (só o ADM mexe nessa lista; ao liberar paciente a psicóloga não passa por aqui)
+    const u = (await getDoc(doc(fs, 'users', uid))).data()
+    if (u.role === ROLES.PSICOLOGA || role) {
       const ativa = u.role === ROLES.PSICOLOGA && u.status === STATUS.APROVADO
       await setDoc(doc(fs, 'psicologas', uid), { nome: u.nome, ativa })
     }
