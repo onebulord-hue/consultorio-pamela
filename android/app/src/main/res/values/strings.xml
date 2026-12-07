@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pamela Psicóloga</string>
+    <string name="title_activity_main">Pamela Psicóloga</string>
+    <string name="package_name">br.com.pamelapsicologa.app</string>
+    <string name="custom_url_scheme">br.com.pamelapsicologa.app</string>
+</resources>

@@ -1,0 +1,94 @@
+# Publica tudo a cada push na branch main:
+#  1) Gera o APK assinado e cria um Release "vX.Y.Z" (só quando a versão do package.json muda)
+#  2) Publica o site no GitHub Pages + version.json (usado pelo aviso "Atualizar" do app)
+name: Publicar site e app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+env:
+  VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+  VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+  VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+  VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+  VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+  VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.v.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Ler versão
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "versao=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "existe=1" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.v.outputs.existe != '1'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.v.outputs.existe != '1'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - if: steps.v.outputs.existe != '1'
+        name: Gerar APK assinado
+        run: |
+          npm ci
+          export VITE_UPDATE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/version.json"
+          npm run build:app
+          npx cap sync android
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
+          printf "storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+            "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" "${{ secrets.ANDROID_KEY_ALIAS }}" "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" > android/keystore.properties
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../pamela-app.apk
+      - if: steps.v.outputs.existe != '1'
+        name: Criar Release
+        run: |
+          NOV=$(node -p "require('./package.json').novidades || 'Melhorias e correções'")
+          gh release create "v${{ steps.v.outputs.versao }}" pamela-app.apk --title "Versão ${{ steps.v.outputs.versao }}" --notes "$NOV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  site:
+    needs: apk
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Gerar site
+        run: |
+          npm ci
+          npm run build
+          node -e "
+            const p=require('./package.json');
+            require('fs').writeFileSync('dist/version.json', JSON.stringify({
+              versao: p.version,
+              novidades: p.novidades || '',
+              obrigatoria: !!p.atualizacaoObrigatoria,
+              apk: 'https://github.com/${{ github.repository }}/releases/latest/download/pamela-app.apk'
+            }, null, 2));"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4

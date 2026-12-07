@@ -1,0 +1,69 @@
+rules_version = '2';
+// Regras de segurança: cada paciente só lê/edita os PRÓPRIOS dados.
+// Psicóloga e administrador (equipe) enxergam pacientes e agenda.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() { return request.auth != null; }
+    function perfil() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function ehAdmin() { return logado() && perfil().role == 'admin'; }
+    function ehEquipe() { return logado() && perfil().role in ['admin', 'psicologa'] && perfil().status == 'aprovado'; }
+    function aprovado() { return logado() && perfil().status == 'aprovado'; }
+    function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos); }
+    function soMudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+
+    match /users/{uid} {
+      allow read: if (logado() && request.auth.uid == uid) || ehEquipe();
+      // Cadastro: sempre nasce como paciente pendente e não verificado
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.role == 'paciente'
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.emailVerificado == false
+        && request.resource.data.telefoneVerificado == false;
+      // O próprio usuário edita seus dados, mas não papel/status/CPF/e-mail.
+      // "Verificado" só vira true se o token do Firebase provar a verificação.
+      allow update: if logado() && request.auth.uid == uid
+        && !mudou(['role', 'status', 'cpf', 'email', 'uid'])
+        && (!mudou(['emailVerificado']) || (request.resource.data.emailVerificado == true && request.auth.token.email_verified == true))
+        && (!mudou(['telefoneVerificado']) || request.resource.data.telefoneVerificado == false
+            || request.auth.token.phone_number == '+55' + request.resource.data.telefone);
+      // Admin muda papéis; psicóloga só libera/bloqueia pacientes
+      allow update: if ehAdmin();
+      allow update: if ehEquipe() && soMudou(['status']) && resource.data.role == 'paciente';
+      allow delete: if ehAdmin();
+    }
+
+    // CPF único: só pode ser criado uma vez, ninguém lê a lista
+    match /cpfs/{cpf} {
+      allow create: if logado() && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if ehAdmin();
+    }
+
+    // Lista pública só com o nome das psicólogas ativas
+    match /psicologas/{uid} {
+      allow read: if logado();
+      allow write: if ehAdmin();
+    }
+
+    match /disponibilidade/{psyId} {
+      allow read: if logado();
+      allow write: if ehAdmin() || (ehEquipe() && request.auth.uid == psyId);
+    }
+
+    // Horários ocupados (sem dados pessoais) para montar a agenda livre
+    match /ocupados/{slotId} {
+      allow read: if logado();
+      allow create: if aprovado() && request.resource.data.pacienteId == request.auth.uid;
+      allow delete: if ehEquipe() || (logado() && resource.data.pacienteId == request.auth.uid);
+    }
+
+    match /consultas/{id} {
+      allow read: if ehEquipe() || (logado() && resource.data.pacienteId == request.auth.uid);
+      allow create: if aprovado() && request.resource.data.pacienteId == request.auth.uid
+        && request.resource.data.status == 'solicitado'
+        && existsAfter(/databases/$(database)/documents/ocupados/$(request.resource.data.slotId));
+      allow update: if ehEquipe()
+        || (logado() && resource.data.pacienteId == request.auth.uid && soMudou(['status']) && request.resource.data.status == 'cancelado');
+    }
+  }
+}
