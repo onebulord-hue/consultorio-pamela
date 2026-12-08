@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth'
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, where, getDocs,
-  onSnapshot, writeBatch, serverTimestamp, orderBy, limitToLast, deleteField,
+  onSnapshot, writeBatch, serverTimestamp, orderBy, limitToLast, deleteField, runTransaction, deleteDoc,
 } from 'firebase/firestore'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { firebaseConfig, ROLES, STATUS } from '../config'
@@ -29,6 +29,7 @@ auth.languageCode = 'pt'
 export const fs = getFirestore(app)
 
 const traduzir = (e) => {
+  if (e?.code === 'auth/too-many-requests') return Object.assign(new Error('Muitas tentativas seguidas. Por segurança, o Google bloqueou novas tentativas por alguns minutos.'), { code: e.code })
   const map = {
     'auth/invalid-credential': 'E-mail ou senha incorretos.',
     'auth/wrong-password': 'E-mail ou senha incorretos.',
@@ -42,7 +43,7 @@ const traduzir = (e) => {
     'auth/provider-already-linked': 'Este telefone já foi confirmado nesta conta.',
     'permission-denied': 'Sem permissão para esta ação.',
   }
-  return new Error(map[e?.code] || e?.message || 'Erro inesperado.')
+  return Object.assign(new Error(map[e?.code] || e?.message || 'Erro inesperado.'), { code: e?.code })
 }
 const tentar = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { throw traduzir(e) } }
 
@@ -280,4 +281,32 @@ export const firebaseBackend = {
     return onSnapshot(query(collection(fs, 'chamadas', id, 'candidatos'), where('sessao', '==', sessao)),
       (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {})
   },
+
+  // ---------------- segurança: senhas erradas por conta e por dia ----------------
+  async falhasDeLogin(dia, conta) {
+    const s = await getDoc(doc(fs, 'tentativas', `${dia}_${conta}`))
+    return s.exists() ? s.data().falhas || 0 : 0
+  },
+  /** Soma 1 erro (funciona sem login; as regras só deixam somar de 1 em 1). */
+  async registrarFalhaLogin({ dia, conta, email }) {
+    const ref = doc(fs, 'tentativas', `${dia}_${conta}`)
+    return runTransaction(fs, async (t) => {
+      const s = await t.get(ref)
+      if (!s.exists()) {
+        t.set(ref, { dia, conta, email, falhas: 1, primeiraEm: serverTimestamp(), ultimaEm: serverTimestamp() })
+        return 1
+      }
+      const falhas = (s.data().falhas || 0) + 1
+      t.update(ref, { falhas, ultimaEm: serverTimestamp() })
+      return falhas
+    })
+  },
+  /** ADM: tentativas erradas de hoje, ao vivo. */
+  watchTentativas(dia, cb, erro) {
+    return onSnapshot(query(collection(fs, 'tentativas'), where('dia', '==', dia)),
+      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), ultimaEm: ms(d.data().ultimaEm) }))),
+      (e) => erro?.(traduzir(e)))
+  },
+  /** ADM: destrava a conta antes do fim do dia. */
+  async liberarTentativas(id) { await deleteDoc(doc(fs, 'tentativas', id)) },
 }

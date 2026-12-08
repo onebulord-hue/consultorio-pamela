@@ -26,7 +26,7 @@ function seed() {
     cpfs: { '52998224725': 'u-pac', '11144477735': 'u-novo' },
     availability: { 'u-pamela': { semana, duracaoMin: 50, modalidades: ['online', 'presencial'], bloqueios: [] } },
     appointments: exemplos(semana),
-    conversas: {}, mensagens: {}, chamadas: {}, candidatos: {},
+    conversas: {}, mensagens: {}, chamadas: {}, candidatos: {}, tentativas: {},
   }
 }
 
@@ -57,7 +57,7 @@ function exemplos(semana) {
 const load = () => {
   let d
   try { d = JSON.parse(localStorage.getItem(KEY)) || seed() } catch { d = seed() }
-  for (const k of ['conversas', 'mensagens', 'chamadas', 'candidatos']) d[k] ||= {}
+  for (const k of ['conversas', 'mensagens', 'chamadas', 'candidatos', 'tentativas']) d[k] ||= {}
   return d
 }
 let db = load()
@@ -113,7 +113,7 @@ export const demoBackend = {
   async signIn(email, senha) {
     await wait()
     const u = Object.values(db.users).find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
-    if (!u || u.senha !== senha) throw new Error('E-mail ou senha incorretos.')
+    if (!u || u.senha !== senha) throw Object.assign(new Error('E-mail ou senha incorretos.'), { code: 'auth/invalid-credential' })
     guardarSessao(u.uid); emit()
   },
 
@@ -277,6 +277,15 @@ export const demoBackend = {
   async callAnswer(id, answer) { mudar((d) => { (d.chamadas[id] ||= {}).answer = answer }) },
   async callCandidate(id, c) { mudar((d) => { (d.candidatos[id] ||= []).push({ id: novoId(), ...JSON.parse(JSON.stringify(c)) }) }) },
   watchCandidates(id, sessao, cb) { return observar(() => (db.candidatos[id] || []).filter((c) => c.sessao === sessao), cb) },
+
+  async falhasDeLogin(dia, conta) { return db.tentativas[`${dia}_${conta}`]?.falhas || 0 },
+  async registrarFalhaLogin({ dia, conta, email }) {
+    const id = `${dia}_${conta}`; let n = 1
+    mudar((d) => { const t = d.tentativas[id]; n = (t?.falhas || 0) + 1; d.tentativas[id] = { dia, conta, email, falhas: n, ultimaEm: Date.now() } })
+    return n
+  },
+  watchTentativas(dia, cb) { return observar(() => Object.entries(db.tentativas).filter(([, t]) => t.dia === dia).map(([id, t]) => ({ id, ...t })), cb) },
+  async liberarTentativas(id) { mudar((d) => { delete d.tentativas[id] }) },
 
   resetDemo() { db = seed(); apagarSessao(); save() },
 }

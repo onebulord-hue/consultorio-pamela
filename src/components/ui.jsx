@@ -3,7 +3,7 @@ import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox, Eye, ChevronDown } from 'lucide-react'
 import { api, STATUS_CONSULTA } from '../services/api'
 import { useAuth } from '../context/AuthContext'
-import { MODO_DEMO, TARGET } from '../config'
+import { MODO_DEMO, TARGET, ROTAS } from '../config'
 import { perfil } from '../content/perfil'
 import { VerComo, areaAtual } from './VerComo'
 
@@ -269,7 +269,7 @@ export function Shell({ abas, children, previa }) {
           <Eye size={16} />
           <span>Você está vendo a tela {area === 'psicologa' ? 'da psicóloga' : 'do paciente'}. O que for feito aqui é real.</span>
           {previa}
-          <Link to="/admin">Voltar ao ADM</Link>
+          <Link to={ROTAS.admin}>Voltar ao ADM</Link>
         </div>
       )}
       <main className="conteudo">{children}</main>

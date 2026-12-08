@@ -19,5 +19,15 @@ export const TARGET = env.VITE_TARGET === 'app' ? 'app' : 'site'
  *  O telefone continua obrigatório no cadastro. Para religar: VITE_VERIFICAR_TELEFONE=true no .env */
 export const VERIFICAR_TELEFONE = env.VITE_VERIFICAR_TELEFONE === 'true'
 
+/** Endereços das áreas internas. As áreas da equipe (ADM e psicóloga) usam caminhos discretos,
+ *  difíceis de adivinhar; quem não tem permissão vê "Página não encontrada" (nem sabe que existem).
+ *  A proteção de verdade dos dados continua nas regras do banco (firestore.rules). */
+export const ROTAS = { admin: '/gestao-k7q2x', psicologa: '/consultorio-m4t8w', paciente: '/paciente' }
+/** Área ('admin' | 'psicologa' | 'paciente') a partir do endereço atual. */
+export const areaDoCaminho = (pathname) => {
+  const seg = '/' + (pathname.split('/')[1] || '')
+  return Object.keys(ROTAS).find((k) => ROTAS[k] === seg) || null
+}
+
 export const ROLES = { ADMIN: 'admin', PSICOLOGA: 'psicologa', PACIENTE: 'paciente' }
 export const STATUS = { PENDENTE: 'pendente', APROVADO: 'aprovado', BLOQUEADO: 'bloqueado' }

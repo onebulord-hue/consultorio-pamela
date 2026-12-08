@@ -110,5 +110,27 @@ service cloud.firestore {
         allow create: if participa() && request.resource.data.de == request.auth.uid;
       }
     }
+
+    // ---------------- Segurança: senhas erradas (tentativas/{dia}_{conta}) ----------------
+    // Cada senha errada soma 1, mesmo sem login. "conta" é um código (hash) do e-mail e "email"
+    // vem mascarado. Ninguém lista nem apaga, só o ADM (que vê o alerta e pode liberar).
+    // Só dá para somar de 1 em 1, no dia de hoje (UTC) e no máximo uma vez por segundo.
+    match /tentativas/{id} {
+      function hojeUtc() { return request.time.year() * 10000 + request.time.month() * 100 + request.time.day(); }
+      function d() { return request.resource.data; }
+      allow get: if true;
+      allow list, delete: if ehAdmin();
+      allow create: if d().keys().hasOnly(['dia', 'conta', 'email', 'falhas', 'primeiraEm', 'ultimaEm'])
+        && d().dia == hojeUtc()
+        && d().conta is string && d().conta.matches('^[0-9a-f]{32}$')
+        && id == string(d().dia) + '_' + d().conta
+        && d().email is string && d().email.size() <= 80
+        && d().falhas == 1
+        && d().primeiraEm == request.time && d().ultimaEm == request.time;
+      allow update: if soMudou(['falhas', 'ultimaEm'])
+        && d().falhas == resource.data.falhas + 1
+        && d().ultimaEm == request.time
+        && request.time > resource.data.ultimaEm + duration.value(1, 's');
+    }
   }
 }

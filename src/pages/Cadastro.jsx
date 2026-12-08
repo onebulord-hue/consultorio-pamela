@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { Campo, Alerta } from '../components/ui'
 import { TelaAuth } from '../components/TelaAuth'
+import { podeCadastrar, contarCadastro } from '../services/seguranca'
 import {
   cpfValido, formatarCpf, formatarTelefone, celularValido, emailValido, somenteDigitos, idadeEmAnos,
 } from '../services/validacao'
@@ -23,6 +24,9 @@ export default function Cadastro() {
   const [erroGeral, setErroGeral] = useState('')
   const [enviando, setEnviando] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+  // Contra robôs: campo-isca invisível (gente não preenche) e tempo mínimo de preenchimento
+  const abertoEm = useRef(Date.now())
+  const isca = useRef(null)
   const menor = f.nascimento && idadeEmAnos(f.nascimento) < 18
 
   const buscarCep = async (cep) => {
@@ -72,6 +76,8 @@ export default function Cadastro() {
   const enviar = async (e) => {
     e.preventDefault()
     if (!validar(3)) return
+    if (isca.current?.value || Date.now() - abertoEm.current < 8000) { setErroGeral('Não foi possível criar a conta agora. Tente de novo em instantes.'); return }
+    if (!podeCadastrar()) { setErroGeral('Por segurança, este aparelho já criou contas demais hoje. Tente de novo amanhã ou fale com o consultório.'); return }
     setEnviando(true); setErroGeral('')
     try {
       await api.signUp({
@@ -82,6 +88,7 @@ export default function Cadastro() {
         responsavel: menor ? { nome: f.respNome.trim(), cpf: somenteDigitos(f.respCpf) } : null,
         consentimentoLgpd: new Date().toISOString(),
       })
+      contarCadastro()
       nav('/paciente')
     } catch (err) {
       setErroGeral(err.message)
@@ -97,6 +104,7 @@ export default function Cadastro() {
           ))}
         </div>
         <Alerta tipo="erro">{erroGeral}</Alerta>
+        <input ref={isca} className="campo-isca" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
         {passo === 1 && (
           <form className="form" onSubmit={avancar} noValidate>

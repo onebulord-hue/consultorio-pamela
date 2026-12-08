@@ -630,6 +630,38 @@ a.metrica:hover { border-color: var(--p-medio); }
 .balao-janela { position: fixed; right: 20px; bottom: 90px; z-index: 60; width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100vh - 120px)); background: #fff; border-radius: 22px; box-shadow: var(--sombra-3); display: flex; flex-direction: column; overflow: hidden; animation: entra .22s ease-out; }
 
 /* =================================================================
+   SEGURANÇA
+   ================================================================= */
+.campo-isca { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.auth-trava { display: flex; gap: .6rem; align-items: flex-start; line-height: 1.45; }
+.auth-trava svg { flex-shrink: 0; margin-top: .1rem; }
+.alerta-seguranca { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid #f3c2b6; }
+.alerta-seguranca svg { flex-shrink: 0; margin-top: .1rem; }
+.seguranca { margin-bottom: 1.2rem; }
+.seguranca h3 { display: flex; align-items: center; gap: .5rem; }
+.seguranca.em-alerta { border-color: #f1b9ab; box-shadow: 0 0 0 3px var(--vermelho); }
+.seguranca.em-alerta h3 { color: var(--vermelho-t); }
+.seg-lista { list-style: none; margin: .4rem 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+.seg-item { display: flex; align-items: center; gap: .7rem; padding: .6rem .7rem; border-radius: 12px; background: var(--fundo); }
+.seg-item.travada { background: var(--vermelho); }
+.seg-item.suspeita { background: var(--amarelo); }
+.seg-icone { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #fff; color: var(--suave); flex-shrink: 0; }
+.seg-item.travada .seg-icone { color: var(--vermelho-t); }
+.seg-item.suspeita .seg-icone { color: var(--amarelo-t); }
+.seg-texto { flex: 1; min-width: 0; line-height: 1.3; }
+.seg-texto strong { display: block; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg-texto small { color: var(--suave); font-size: .78rem; }
+.seg-selo { font-size: .72rem; font-weight: 700; padding: .2em .6em; border-radius: 999px; background: #fff; color: var(--suave); }
+.seg-selo.travada { color: var(--vermelho-t); }
+.seg-selo.suspeita { color: var(--amarelo-t); }
+.seg-nota { color: var(--suave); font-size: .8rem; margin: 0; }
+.nao-encontrada { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(120% 60% at 50% -8%, #d3e7de 0, rgba(211, 231, 222, 0) 60%), var(--fundo); }
+.nao-encontrada-cartao { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 2.2rem 1.6rem; text-align: center; box-shadow: 0 24px 60px -24px rgba(20, 35, 28, .22); border: 1px solid rgba(220, 226, 222, .8); }
+.nao-encontrada-icone { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--p-claro); color: var(--p); margin-bottom: 1rem; }
+.nao-encontrada h1 { font-size: 1.45rem; margin-bottom: .4rem; }
+.nao-encontrada p { color: var(--suave); margin-bottom: 1.4rem; }
+
+/* =================================================================
    RESPONSIVO
    ================================================================= */
 @media (max-width: 1100px) {

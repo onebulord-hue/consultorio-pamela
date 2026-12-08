@@ -1,7 +1,7 @@
 {
   "name": "consultorio-pamela",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,6 @@
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"
   },
-  "novidades": "Nova tela de entrar e de cadastro, mais bonita e centralizada no celular, tablet e computador.",
+  "novidades": "Mais segurança: trava contra tentativas de senha, saída automática por inatividade da equipe e proteções extras.",
   "atualizacaoObrigatoria": false
 }

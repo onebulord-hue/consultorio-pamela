@@ -7,6 +7,9 @@ import { Shell, Carregando } from '../../components/ui'
 import { Conversas, useConversas } from '../../components/Conversas'
 import { usePreviaPsicologa } from '../../components/VerComo'
 import { Hoje, Agenda, Pacientes, Horarios } from './equipe'
+import { ROTAS } from '../../config'
+
+const R = ROTAS.psicologa
 
 export default function PsicologaArea() {
   const { usuario } = useAuth()
@@ -17,11 +20,11 @@ export default function PsicologaArea() {
   useEffect(() => { if (ehAdmin) api.listPsychologists().then(setPsicologas).catch(() => setPsicologas([])) }, [ehAdmin])
 
   const abas = [
-    { para: '/psicologa', rotulo: 'Hoje', icone: Sun, end: true },
-    { para: '/psicologa/agenda', rotulo: 'Agenda', icone: CalendarDays },
-    { para: '/psicologa/conversas', rotulo: 'Conversas', rotuloCurto: 'Chat', icone: MessageCircle, badge: naoLidas },
-    { para: '/psicologa/pacientes', rotulo: 'Pacientes', icone: Users },
-    { para: '/psicologa/horarios', rotulo: 'Horários', icone: Clock },
+    { para: R, rotulo: 'Hoje', icone: Sun, end: true },
+    { para: R + '/agenda', rotulo: 'Agenda', icone: CalendarDays },
+    { para: R + '/conversas', rotulo: 'Conversas', rotuloCurto: 'Chat', icone: MessageCircle, badge: naoLidas },
+    { para: R + '/pacientes', rotulo: 'Pacientes', icone: Users },
+    { para: R + '/horarios', rotulo: 'Horários', icone: Clock },
   ]
   if (ehAdmin && !psicologas) return <Shell abas={abas}><Carregando /></Shell>
 
@@ -40,10 +43,10 @@ export default function PsicologaArea() {
       <Routes>
         <Route index element={<Hoje psicologaId={id} nome={nome} />} />
         <Route path="agenda" element={<Agenda psicologaId={id} />} />
-        <Route path="conversas/*" element={<Conversas papel="psicologa" base="/psicologa/conversas" />} />
+        <Route path="conversas/*" element={<Conversas papel="psicologa" base={R + '/conversas'} />} />
         <Route path="pacientes" element={<Pacientes podeConversar />} />
         <Route path="horarios" element={<Horarios psicologaId={id} />} />
-        <Route path="*" element={<Navigate to="/psicologa" replace />} />
+        <Route path="*" element={<Navigate to={R} replace />} />
       </Routes>
     </Shell>
   )

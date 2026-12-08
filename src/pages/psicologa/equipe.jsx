@@ -15,7 +15,7 @@ import {
 } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useAbrirConversa } from '../../components/Conversas'
-import { VERIFICAR_TELEFONE } from '../../config'
+import { VERIFICAR_TELEFONE, ROTAS } from '../../config'
 import { formatarCpf, formatarTelefone, idadeEmAnos } from '../../services/validacao'
 
 const ordenar = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)
@@ -38,7 +38,7 @@ export function useConsultas(psicologaId) {
 function useConversarCom() {
   const { usuario } = useAuth()
   const abrir = useAbrirConversa()
-  return (pacienteId, pacienteNome) => abrir({ pacienteId, psicologaId: usuario.uid, nomes: { [pacienteId]: pacienteNome, [usuario.uid]: usuario.nome } }, '/psicologa/conversas')
+  return (pacienteId, pacienteNome) => abrir({ pacienteId, psicologaId: usuario.uid, nomes: { [pacienteId]: pacienteNome, [usuario.uid]: usuario.nome } }, ROTAS.psicologa + '/conversas')
 }
 
 export function useUsuarios() {
@@ -140,7 +140,7 @@ function CartaoConsulta({ c, onAbrir, agir, mostrarData }) {
 }
 
 /* ------------------------------- HOJE ------------------------------- */
-export function Hoje({ psicologaId, nome, base = '/psicologa' }) {
+export function Hoje({ psicologaId, nome, base = ROTAS.psicologa }) {
   const { usuario } = useAuth()
   const nav = useNavigate()
   const agora = useAgora(15000)

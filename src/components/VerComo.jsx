@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Eye, ChevronDown } from 'lucide-react'
+import { ROTAS, areaDoCaminho } from '../config'
 
 // Escolhas da pré-visualização (ficam só nesta aba do navegador)
 const ouvintes = new Set()
@@ -28,7 +29,7 @@ const OPCOES = [
   ['paciente:analise', 'Paciente · cadastro em análise'],
 ]
 
-export const areaAtual = (pathname) => pathname.split('/')[1] || 'admin'
+export const areaAtual = (pathname) => areaDoCaminho(pathname) || 'admin'
 
 export function VerComo({ compacto }) {
   const { pathname } = useLocation()
@@ -39,7 +40,7 @@ export function VerComo({ compacto }) {
   const escolher = (v) => {
     const [a, sub] = v.split(':')
     if (a === 'paciente') mudar('paciente', sub)
-    nav('/' + a)
+    nav(ROTAS[a])
   }
   return (
     <label className={'ver-como' + (compacto ? ' compacto' : '')} title="Ver o sistema como cada tipo de usuário">
