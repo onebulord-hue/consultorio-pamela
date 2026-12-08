@@ -1,10 +1,11 @@
 {
   "name": "consultorio-pamela",
   "private": true,
-  "version": "1.1.2",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --mode demo --port 5174",
     "build": "vite build",
     "build:app": "vite build --mode app",
     "preview": "vite preview"
@@ -23,6 +24,6 @@
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"
   },
-  "novidades": "Assistente Lia funcionando de novo, mais rápida e com proteção contra abuso.",
+  "novidades": "Chat em tempo real com a psicóloga e videochamada da sessão dentro do app, com sala de espera.",
   "atualizacaoObrigatoria": false
 }

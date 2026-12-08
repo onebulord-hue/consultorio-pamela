@@ -1,5 +1,7 @@
 // Backend de DEMONSTRAÇÃO: mesma interface do firebaseBackend, mas guarda tudo
 // no localStorage deste navegador. Serve para testar o fluxo sem nuvem.
+// Abas diferentes conversam entre si em tempo real (evento "storage"), e cada aba
+// pode ficar com um usuário diferente — dá para testar chat e chamada entre paciente e psicóloga.
 import { ROLES, STATUS } from '../config'
 
 const KEY = 'consultorio_demo_db_v2'
@@ -24,6 +26,7 @@ function seed() {
     cpfs: { '52998224725': 'u-pac', '11144477735': 'u-novo' },
     availability: { 'u-pamela': { semana, duracaoMin: 50, modalidades: ['online', 'presencial'], bloqueios: [] } },
     appointments: exemplos(semana),
+    conversas: {}, mensagens: {}, chamadas: {}, candidatos: {},
   }
 }
 
@@ -52,14 +55,51 @@ function exemplos(semana) {
 }
 
 const load = () => {
-  try { return JSON.parse(localStorage.getItem(KEY)) || seed() } catch { return seed() }
+  let d
+  try { d = JSON.parse(localStorage.getItem(KEY)) || seed() } catch { d = seed() }
+  for (const k of ['conversas', 'mensagens', 'chamadas', 'candidatos']) d[k] ||= {}
+  return d
 }
 let db = load()
-const save = () => { localStorage.setItem(KEY, JSON.stringify(db)); emit() }
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms))
 const semSenha = (u) => { if (!u) return null; const { senha, ...rest } = u; return rest }
-const atual = () => semSenha(db.users[localStorage.getItem(SESSION)])
-function emit() { const u = atual(); listeners.forEach((cb) => cb(u)) }
+// Sessão por aba (sessionStorage), com a última usada como padrão para abas novas
+const sessaoAtual = () => sessionStorage.getItem(SESSION) || localStorage.getItem(SESSION)
+const guardarSessao = (uid) => { sessionStorage.setItem(SESSION, uid); localStorage.setItem(SESSION, uid) }
+const apagarSessao = () => { sessionStorage.removeItem(SESSION); localStorage.removeItem(SESSION) }
+const atual = () => semSenha(db.users[sessaoAtual()])
+let ultimoUsuario
+function emit() {
+  const u = atual(); const k = JSON.stringify(u)
+  if (k === ultimoUsuario) return
+  ultimoUsuario = k; listeners.forEach((cb) => cb(u))
+}
+
+// "Tempo real": cada observador recalcula sua consulta quando o banco muda (nesta aba ou em outra)
+const observadores = new Set()
+const notificar = () => observadores.forEach((o) => o())
+function observar(selecionar, cb) {
+  let ativo = true; let ultimo
+  const o = () => {
+    if (!ativo) return
+    let v; try { v = selecionar() } catch { return }
+    const k = JSON.stringify(v ?? null)
+    if (k === ultimo) return
+    ultimo = k; cb(JSON.parse(k))
+  }
+  observadores.add(o); setTimeout(o, 0)
+  return () => { ativo = false; observadores.delete(o) }
+}
+const save = () => { localStorage.setItem(KEY, JSON.stringify(db)); emit(); notificar() }
+/** Lê o banco atualizado antes de mexer (outra aba pode ter gravado), muda e salva. */
+const mudar = (fn) => { db = load(); const r = fn(db); save(); return r }
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) { db = load(); emit(); notificar() }
+    if (e.key === SESSION) emit()
+  })
+}
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 function exigir() { const u = atual(); if (!u) throw new Error('Faça login novamente.'); return u }
 const ehEquipe = (u) => u.role === ROLES.ADMIN || u.role === ROLES.PSICOLOGA
 
@@ -74,10 +114,10 @@ export const demoBackend = {
     await wait()
     const u = Object.values(db.users).find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
     if (!u || u.senha !== senha) throw new Error('E-mail ou senha incorretos.')
-    localStorage.setItem(SESSION, u.uid); emit()
+    guardarSessao(u.uid); emit()
   },
 
-  async signOut() { localStorage.removeItem(SESSION); emit() },
+  async signOut() { apagarSessao(); emit() },
 
   async resetPassword() { await wait(); return true },
 
@@ -91,7 +131,7 @@ export const demoBackend = {
     db.users[uid] = { ...perfil, uid, senha, role: ROLES.PACIENTE, status: STATUS.PENDENTE,
       emailVerificado: false, telefoneVerificado: false, criadoEm: new Date().toISOString() }
     db.cpfs[d.cpf] = uid
-    localStorage.setItem(SESSION, uid); save()
+    guardarSessao(uid); save()
   },
 
   async sendEmailVerification() { await wait(); return { demo: true } },
@@ -174,5 +214,69 @@ export const demoBackend = {
     a.status = status; save()
   },
 
-  resetDemo() { db = seed(); localStorage.removeItem(SESSION); save() },
+  // ---------------- agenda em tempo real ----------------
+  watchAppointments({ pacienteId, psicologaId } = {}, cb) {
+    const u = atual()
+    return observar(() => Object.values(db.appointments).filter((a) => {
+      if (u?.role === ROLES.PACIENTE && a.pacienteId !== u.uid) return false
+      if (pacienteId && a.pacienteId !== pacienteId) return false
+      if (psicologaId && a.psicologaId !== psicologaId) return false
+      return true
+    }), cb)
+  },
+
+  async getAppointment(id) {
+    const u = exigir(); const a = db.appointments[id]
+    if (!a) return null
+    if (u.role === ROLES.PACIENTE && a.pacienteId !== u.uid) throw new Error('Sem permissão para esta ação.')
+    return { ...a }
+  },
+
+  // ---------------- chat ----------------
+  watchConversations(uid, cb) {
+    return observar(() => Object.values(db.conversas).filter((c) => c.membros.includes(uid)), cb)
+  },
+
+  async openConversation({ pacienteId, psicologaId, nomes }) {
+    const u = exigir()
+    if (u.uid !== pacienteId && u.uid !== psicologaId) throw new Error('Sem permissão para esta ação.')
+    const id = `${pacienteId}_${psicologaId}`
+    mudar((d) => {
+      if (d.conversas[id]) return
+      const agora = Date.now()
+      d.conversas[id] = { id, pacienteId, psicologaId, membros: [pacienteId, psicologaId], nomes,
+        lidoEm: {}, digitando: {}, ultimaMsg: null, criadoEm: agora, atualizadoEm: agora }
+    })
+    return id
+  },
+
+  watchMessages(cid, cb) { return observar(() => (db.mensagens[cid] || []).slice(-300), cb) },
+
+  async sendMessage(cid, texto) {
+    const u = exigir(); const t = String(texto).trim().slice(0, 2000)
+    if (!t) return
+    mudar((d) => {
+      const c = d.conversas[cid]
+      if (!c || !c.membros.includes(u.uid)) throw new Error('Sem permissão para esta ação.')
+      const em = Date.now()
+      ;(d.mensagens[cid] ||= []).push({ id: novoId(), autorId: u.uid, texto: t, em })
+      c.ultimaMsg = { texto: t.slice(0, 160), autorId: u.uid, em }
+      c.atualizadoEm = em; c.lidoEm[u.uid] = em; c.digitando[u.uid] = null
+    })
+  },
+
+  async markRead(cid) { const u = exigir(); mudar((d) => { if (d.conversas[cid]) d.conversas[cid].lidoEm[u.uid] = Date.now() }) },
+  async setTyping(cid, on) { const u = exigir(); mudar((d) => { if (d.conversas[cid]) d.conversas[cid].digitando[u.uid] = on ? Date.now() : null }) },
+
+  // ---------------- videochamada (sinalização) ----------------
+  watchCall(id, cb) { return observar(() => db.chamadas[id] || null, cb) },
+  async callPresence(id, papel, estado) {
+    mudar((d) => { const c = (d.chamadas[id] ||= {}); c[papel] = { ...(c[papel] || {}), ...estado, vistoEm: Date.now() } })
+  },
+  async callOffer(id, offer) { mudar((d) => { const c = (d.chamadas[id] ||= {}); c.offer = offer; delete c.answer }) },
+  async callAnswer(id, answer) { mudar((d) => { (d.chamadas[id] ||= {}).answer = answer }) },
+  async callCandidate(id, c) { mudar((d) => { (d.candidatos[id] ||= []).push({ id: novoId(), ...JSON.parse(JSON.stringify(c)) }) }) },
+  watchCandidates(id, sessao, cb) { return observar(() => (db.candidatos[id] || []).filter((c) => c.sessao === sessao), cb) },
+
+  resetDemo() { db = seed(); apagarSessao(); save() },
 }

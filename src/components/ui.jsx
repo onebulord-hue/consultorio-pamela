@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { NavLink, Link, useNavigate } from 'react-router-dom'
-import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox } from 'lucide-react'
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
+import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox, Eye } from 'lucide-react'
 import { api, STATUS_CONSULTA } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { MODO_DEMO, TARGET } from '../config'
 import { perfil } from '../content/perfil'
+import { VerComo, areaAtual } from './VerComo'
 
 /* ------------------------------------------------------------------ */
 /* Avisos (toast) e confirmação em janela, no lugar do alert/confirm   */
@@ -172,19 +173,36 @@ export function Sheet({ aberto, onFechar, titulo, children, pequeno }) {
 /* Estrutura das áreas logadas                                         */
 /* ------------------------------------------------------------------ */
 const PAPEL = { admin: 'Administrador', psicologa: 'Psicóloga', paciente: 'Paciente' }
+const TITULO = typeof document !== 'undefined' ? document.title : ''
 
-export function Shell({ abas, children }) {
+/** Relógio que atualiza a tela de tempos em tempos (contagens regressivas, botão da chamada). */
+export function useAgora(intervalo = 10000) {
+  const [agora, setAgora] = useState(() => Date.now())
+  useEffect(() => { const i = setInterval(() => setAgora(Date.now()), intervalo); return () => clearInterval(i) }, [intervalo])
+  return agora
+}
+
+/** `previa`: conteúdo extra na faixa de pré-visualização do ADM (ex.: escolher a psicóloga). */
+export function Shell({ abas, children, previa }) {
   const { usuario } = useAuth()
   const nav = useNavigate()
+  const { pathname } = useLocation()
   const { confirmar } = useFeedback()
+  const ehAdmin = usuario.role === 'admin'
+  const area = areaAtual(pathname)
+  const vendoComo = ehAdmin && area !== 'admin'
+  const emConversa = /\/conversas\/[^/]+/.test(pathname)
+  const naoLidas = abas.reduce((s, a) => s + (a.badge || 0), 0)
+  useEffect(() => { document.title = naoLidas ? `(${naoLidas}) ${TITULO}` : TITULO; return () => { document.title = TITULO } }, [naoLidas])
   const sair = async () => {
     if (!(await confirmar({ titulo: 'Sair da conta?', confirmar: 'Sair' }))) return
     await api.signOut(); nav('/entrar')
   }
   return (
-    <div className={'shell' + (abas.length ? '' : ' sem-abas')}>
+    <div className={'shell' + (abas.length ? '' : ' sem-abas') + (emConversa ? ' em-conversa' : '') + (vendoComo ? ' vendo-como' : '')}>
       <aside className="lateral">
         <Logo />
+        {ehAdmin && <VerComo />}
         <nav className="lateral-nav">
           {abas.map((a) => (
             <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'lateral-item' + (isActive ? ' ativo' : '')}>
@@ -194,7 +212,7 @@ export function Shell({ abas, children }) {
         </nav>
         <div className="lateral-usuario">
           <Avatar nome={usuario.nome} tamanho={36} />
-          <span><strong>{usuario.nome?.split(' ')[0]}</strong><small>{PAPEL[usuario.role]}</small></span>
+          <span><strong>{usuario.nome?.split(' ')[0]}</strong><small>{PAPEL[usuario.role]}{vendoComo && ` · vendo como ${PAPEL[area]?.toLowerCase()}`}</small></span>
           <button className="icone-btn" onClick={sair} aria-label="Sair" title="Sair"><LogOut size={18} /></button>
         </div>
       </aside>
@@ -203,11 +221,19 @@ export function Shell({ abas, children }) {
         <FaixaDemo />
         <header className="barra-topo">
           <Logo compacto />
-          <span className="barra-topo-nome">{perfil.nomeCurto}</span>
+          {ehAdmin ? <span className="barra-topo-nome"><VerComo compacto /></span> : <span className="barra-topo-nome">{perfil.nomeCurto}</span>}
           <button className="barra-topo-usuario" onClick={sair} aria-label="Sair">
             <Avatar nome={usuario.nome} tamanho={34} />
           </button>
         </header>
+        {vendoComo && (
+          <div className="faixa-previa">
+            <Eye size={16} />
+            <span>Você está vendo a tela {area === 'psicologa' ? 'da psicóloga' : 'do paciente'}. O que for feito aqui é real.</span>
+            {previa}
+            <Link to="/admin">Voltar ao ADM</Link>
+          </div>
+        )}
         <main className="conteudo">{children}</main>
       </div>
 

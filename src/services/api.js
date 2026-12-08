@@ -73,3 +73,28 @@ export function emQuanto(iso, hora) {
   return d === 1 ? 'amanhã' : `em ${d} dias`
 }
 export const fimSessao = (hora, min = 50) => { const [h, m] = hora.split(':').map(Number); const t = h * 60 + m + min; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
+
+// ---------- chat e videochamada ----------
+export const idConversa = (pacienteId, psicologaId) => `${pacienteId}_${psicologaId}`
+
+/** Minutos antes do início em que o botão "Entrar na chamada" aparece. */
+export const ANTECEDENCIA = { paciente: 5, psicologa: 10 }
+/** Depois do fim da sessão, a sala ainda fica aberta por este tempo (atrasos). */
+const TOLERANCIA_FIM_MIN = 30
+
+/** Horários da sala de uma consulta online, do ponto de vista de quem vai entrar. */
+export function janelaChamada(c, papel, agora = Date.now()) {
+  const inicio = new Date(`${c.data}T${c.hora}:00`).getTime()
+  const fim = inicio + (c.duracaoMin || 50) * 60000
+  const abre = inicio - (ANTECEDENCIA[papel] ?? 5) * 60000
+  const fecha = fim + TOLERANCIA_FIM_MIN * 60000
+  const online = c.modalidade !== 'presencial'
+  return {
+    inicio, fim, abre, fecha, online,
+    aberta: online && c.status === 'confirmado' && agora >= abre && agora <= fecha,
+    emAndamento: agora >= inicio && agora <= fim,
+    passou: agora > fecha,
+  }
+}
+
+export const horaDe = (msOuData) => new Date(msOuData).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })

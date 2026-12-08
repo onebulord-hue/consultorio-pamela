@@ -7,8 +7,8 @@ import {
   deleteUser, updateProfile,
 } from 'firebase/auth'
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs,
-  onSnapshot, writeBatch, serverTimestamp,
+  getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, where, getDocs,
+  onSnapshot, writeBatch, serverTimestamp, orderBy, limitToLast, deleteField,
 } from 'firebase/firestore'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { firebaseConfig, ROLES, STATUS } from '../config'
@@ -45,6 +45,20 @@ const traduzir = (e) => {
   return new Error(map[e?.code] || e?.message || 'Erro inesperado.')
 }
 const tentar = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { throw traduzir(e) } }
+
+// Datas do Firestore viram milissegundos para as telas (igual ao modo demonstração)
+const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : t ?? null)
+const mapaMs = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, v]) => [k, ms(v)]))
+function conversaDe(d) {
+  const x = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id, ...x,
+    ultimaMsg: x.ultimaMsg ? { ...x.ultimaMsg, em: ms(x.ultimaMsg.em) } : null,
+    atualizadoEm: ms(x.atualizadoEm), criadoEm: ms(x.criadoEm), lidoEm: mapaMs(x.lidoEm), digitando: mapaMs(x.digitando),
+  }
+}
+// O JSON do candidato ICE pode ter campos undefined, que o Firestore recusa
+const limpo = (o) => JSON.parse(JSON.stringify(o))
 
 let recaptcha = null
 let confirmacao = null
@@ -183,4 +197,87 @@ export const firebaseBackend = {
     if (status === 'cancelado') batch.delete(doc(fs, 'ocupados', a.slotId))
     await batch.commit()
   }),
+
+  // ------------------------------------------------------------------
+  // Agenda em tempo real
+  // ------------------------------------------------------------------
+  watchAppointments({ pacienteId, psicologaId } = {}, cb, erro) {
+    const filtros = []
+    if (pacienteId) filtros.push(where('pacienteId', '==', pacienteId))
+    if (psicologaId) filtros.push(where('psicologaId', '==', psicologaId))
+    return onSnapshot(query(collection(fs, 'consultas'), ...filtros),
+      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => erro?.(traduzir(e)))
+  },
+
+  getAppointment: tentar(async (id) => {
+    const s = await getDoc(doc(fs, 'consultas', id))
+    return s.exists() ? { id: s.id, ...s.data() } : null
+  }),
+
+  // ------------------------------------------------------------------
+  // Chat em tempo real: conversas/{pacienteId_psicologaId}/mensagens
+  // Só os dois participantes leem e escrevem (nem o ADM) — sigilo profissional.
+  // ------------------------------------------------------------------
+  watchConversations(uid, cb, erro) {
+    return onSnapshot(query(collection(fs, 'conversas'), where('membros', 'array-contains', uid)),
+      (s) => cb(s.docs.map(conversaDe)), (e) => erro?.(traduzir(e)))
+  },
+
+  openConversation: tentar(async ({ pacienteId, psicologaId, nomes }) => {
+    const id = `${pacienteId}_${psicologaId}`
+    const ref = doc(fs, 'conversas', id)
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        pacienteId, psicologaId, membros: [pacienteId, psicologaId], nomes,
+        lidoEm: {}, digitando: {}, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(),
+      })
+    }
+    return id
+  }),
+
+  watchMessages(cid, cb, erro) {
+    const q = query(collection(fs, 'conversas', cid, 'mensagens'), orderBy('criadoEm'), limitToLast(300))
+    return onSnapshot(q, { includeMetadataChanges: true }, (s) => cb(s.docs.map((d) => {
+      const x = d.data({ serverTimestamps: 'estimate' })
+      return { id: d.id, autorId: x.autorId, texto: x.texto, em: ms(x.criadoEm), pendente: d.metadata.hasPendingWrites }
+    })), (e) => erro?.(traduzir(e)))
+  },
+
+  sendMessage: tentar(async (cid, texto) => {
+    const uid = auth.currentUser.uid
+    const t = String(texto).trim().slice(0, 2000)
+    if (!t) return
+    const batch = writeBatch(fs)
+    batch.set(doc(collection(fs, 'conversas', cid, 'mensagens')), { autorId: uid, texto: t, tipo: 'texto', criadoEm: serverTimestamp() })
+    batch.update(doc(fs, 'conversas', cid), {
+      ultimaMsg: { texto: t.slice(0, 160), autorId: uid, em: serverTimestamp() },
+      atualizadoEm: serverTimestamp(), [`lidoEm.${uid}`]: serverTimestamp(), [`digitando.${uid}`]: null,
+    })
+    await batch.commit()
+  }),
+
+  markRead: tentar((cid) => updateDoc(doc(fs, 'conversas', cid), { [`lidoEm.${auth.currentUser.uid}`]: serverTimestamp() })),
+  setTyping: tentar((cid, on) => updateDoc(doc(fs, 'conversas', cid), { [`digitando.${auth.currentUser.uid}`]: on ? serverTimestamp() : null })),
+
+  // ------------------------------------------------------------------
+  // Videochamada (WebRTC): o Firestore só faz a "apresentação" entre os dois
+  // aparelhos; o vídeo e o áudio vão direto de um para o outro.
+  // chamadas/{consultaId} + chamadas/{consultaId}/candidatos
+  // ------------------------------------------------------------------
+  watchCall(id, cb, erro) {
+    return onSnapshot(doc(fs, 'chamadas', id), (s) => {
+      if (!s.exists()) return cb(null)
+      const x = s.data({ serverTimestamps: 'previous' })
+      const p = (o) => (o ? { ...o, vistoEm: ms(o.vistoEm) } : null)
+      cb({ ...x, psicologa: p(x.psicologa), paciente: p(x.paciente) })
+    }, (e) => erro?.(traduzir(e)))
+  },
+  callPresence: tentar((id, papel, estado) => setDoc(doc(fs, 'chamadas', id), { [papel]: { ...estado, vistoEm: serverTimestamp() } }, { merge: true })),
+  callOffer: tentar((id, offer) => setDoc(doc(fs, 'chamadas', id), { offer, answer: deleteField() }, { merge: true })),
+  callAnswer: tentar((id, answer) => setDoc(doc(fs, 'chamadas', id), { answer }, { merge: true })),
+  callCandidate: tentar((id, c) => addDoc(collection(fs, 'chamadas', id, 'candidatos'), limpo(c))),
+  watchCandidates(id, sessao, cb) {
+    return onSnapshot(query(collection(fs, 'chamadas', id, 'candidatos'), where('sessao', '==', sessao)),
+      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {})
+  },
 }

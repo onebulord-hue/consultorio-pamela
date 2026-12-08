@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { TARGET, ROLES } from './config'
@@ -9,6 +10,9 @@ import PacienteArea from './pages/paciente/PacienteArea'
 import PsicologaArea from './pages/psicologa/PsicologaArea'
 import AdminArea from './pages/admin/AdminArea'
 import { Carregando, FeedbackProvider } from './components/ui'
+
+// A tela da videochamada só é baixada quando alguém entra numa chamada
+const Chamada = lazy(() => import('./pages/Chamada'))
 
 const destinoPorPapel = (u) =>
   u.role === ROLES.ADMIN ? '/admin' : u.role === ROLES.PSICOLOGA ? '/psicologa' : '/paciente'
@@ -44,6 +48,11 @@ export default function App() {
           <Route path="/paciente/*" element={<Protegido papeis={[ROLES.PACIENTE]}><PacienteArea /></Protegido>} />
           <Route path="/psicologa/*" element={<Protegido papeis={[ROLES.PSICOLOGA]}><PsicologaArea /></Protegido>} />
           <Route path="/admin/*" element={<Protegido papeis={[ROLES.ADMIN]}><AdminArea /></Protegido>} />
+          <Route path="/chamada/:id" element={(
+            <Protegido papeis={[ROLES.PACIENTE, ROLES.PSICOLOGA]}>
+              <Suspense fallback={<div className="chamada ch-central"><Carregando texto="Abrindo a sala…" /></div>}><Chamada /></Suspense>
+            </Protegido>
+          )} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </HashRouter>

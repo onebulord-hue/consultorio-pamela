@@ -65,5 +65,50 @@ service cloud.firestore {
       allow update: if ehEquipe()
         || (logado() && resource.data.pacienteId == request.auth.uid && soMudou(['status']) && request.resource.data.status == 'cancelado');
     }
+
+    // ---------------- Chat (conversas/{pacienteId_psicologaId}) ----------------
+    // Sigilo: só a paciente/o paciente e a psicóloga da conversa leem e escrevem — nem o ADM.
+    match /conversas/{cid} {
+      allow get: if logado() && request.auth.uid in cid.split('_');
+      allow list: if logado() && request.auth.uid in resource.data.membros;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['pacienteId', 'psicologaId', 'membros', 'nomes', 'lidoEm', 'digitando', 'criadoEm', 'atualizadoEm'])
+        && cid == request.resource.data.pacienteId + '_' + request.resource.data.psicologaId
+        && request.resource.data.membros == [request.resource.data.pacienteId, request.resource.data.psicologaId]
+        && request.resource.data.lidoEm == {} && request.resource.data.digitando == {}
+        && ((request.auth.uid == request.resource.data.pacienteId && aprovado()
+              && get(/databases/$(database)/documents/psicologas/$(request.resource.data.psicologaId)).data.ativa == true)
+            || (request.auth.uid == request.resource.data.psicologaId && ehEquipe()));
+      // Cada um só mexe na própria marcação de "lido" e "digitando"
+      allow update: if logado() && request.auth.uid in resource.data.membros
+        && soMudou(['ultimaMsg', 'atualizadoEm', 'lidoEm', 'digitando'])
+        && request.resource.data.lidoEm.diff(resource.data.lidoEm).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.digitando.diff(resource.data.digitando).affectedKeys().hasOnly([request.auth.uid])
+        && (!mudou(['ultimaMsg']) || request.resource.data.ultimaMsg.autorId == request.auth.uid);
+
+      match /mensagens/{mid} {
+        allow read: if logado() && request.auth.uid in cid.split('_');
+        allow create: if logado() && request.auth.uid in cid.split('_')
+          && existsAfter(/databases/$(database)/documents/conversas/$(cid))
+          && request.resource.data.keys().hasOnly(['autorId', 'texto', 'tipo', 'criadoEm'])
+          && request.resource.data.autorId == request.auth.uid
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 2000
+          && request.resource.data.criadoEm == request.time;
+      }
+    }
+
+    // ---------------- Videochamada (chamadas/{consultaId}) ----------------
+    // Só a psicóloga e o paciente daquela consulta entram na sala.
+    match /chamadas/{consultaId} {
+      function daConsulta() { return get(/databases/$(database)/documents/consultas/$(consultaId)).data; }
+      function participa() { return logado() && request.auth.uid in [daConsulta().pacienteId, daConsulta().psicologaId]; }
+      allow read, create, update: if participa();
+
+      match /candidatos/{x} {
+        allow read: if participa();
+        allow create: if participa() && request.resource.data.de == request.auth.uid;
+      }
+    }
   }
 }

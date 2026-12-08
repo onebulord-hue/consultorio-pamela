@@ -1,45 +1,54 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom'
 import {
   Home, CalendarPlus, Sparkles, Star, User, Video, MapPin, Clock, ChevronLeft, ChevronRight,
-  CalendarDays, MessageCircle, Check, Hourglass, CalendarCheck,
+  CalendarDays, MessageCircle, Check, Hourglass, CalendarCheck, MessagesSquare,
 } from 'lucide-react'
 import {
   api, horariosLivres, dataLonga, hojeIso, MESES, deIso, gradeMes, periodo, emQuanto, fimSessao, isoData,
+  janelaChamada, ANTECEDENCIA,
 } from '../../services/api'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth, SimularUsuario } from '../../context/AuthContext'
 import {
-  Shell, Selo, Vazio, Alerta, Carregando, Campo, Botao, Sheet, Cabecalho, Segmentado, useFeedback, linkWhats,
+  Shell, Selo, Vazio, Alerta, Carregando, Campo, Botao, Sheet, Cabecalho, Segmentado, useFeedback, linkWhats, useAgora,
 } from '../../components/ui'
+import { Conversas, useConversas } from '../../components/Conversas'
+import { usePreviaPaciente } from '../../components/VerComo'
 import { ChatAssistente, TopoAssistente } from '../../components/Assistente'
 import { perfil } from '../../content/perfil'
 import { formatarTelefone, formatarCpf } from '../../services/validacao'
 import Verificacao from './Verificacao'
 import { VERIFICAR_TELEFONE } from '../../config'
 
-const ABAS = [
-  { para: '/paciente', rotulo: 'Início', icone: Home, end: true },
-  { para: '/paciente/agendar', rotulo: 'Agendar', icone: CalendarPlus },
-  { para: '/paciente/assistente', rotulo: 'Assistente', icone: Sparkles },
-  { para: '/paciente/planos', rotulo: 'Planos', icone: Star },
-  { para: '/paciente/dados', rotulo: 'Meus dados', rotuloCurto: 'Perfil', icone: User },
-]
-
 export default function PacienteArea() {
   const { usuario } = useAuth()
+  const previa = usePreviaPaciente()
+  const { naoLidas } = useConversas({ avisar: true })
+  // O ADM pode simular os estados do paciente pelo "Ver como" (nada é gravado)
+  const simulando = usuario.role === 'admin' ? previa : 'normal'
   const verificado = usuario.emailVerificado && (!VERIFICAR_TELEFONE || usuario.telefoneVerificado)
-  if (!verificado && usuario.role === 'paciente') return <Shell abas={[]}><Verificacao /></Shell>
+  if ((!verificado && usuario.role === 'paciente') || simulando === 'verificacao') return <Shell abas={[]}><Verificacao /></Shell>
+  const abas = [
+    { para: '/paciente', rotulo: 'Início', icone: Home, end: true },
+    { para: '/paciente/agendar', rotulo: 'Agendar', icone: CalendarPlus },
+    { para: '/paciente/conversas', rotulo: 'Conversas', rotuloCurto: 'Chat', icone: MessageCircle, badge: naoLidas },
+    { para: '/paciente/assistente', rotulo: 'Assistente', icone: Sparkles },
+    { para: '/paciente/dados', rotulo: 'Meus dados', rotuloCurto: 'Perfil', icone: User },
+  ]
   return (
-    <Shell abas={ABAS}>
-      <Routes>
-        <Route index element={<Inicio />} />
-        <Route path="agendar" element={<Agendar />} />
-        <Route path="assistente" element={<PaginaAssistente />} />
-        <Route path="planos" element={<Planos />} />
-        <Route path="dados" element={<MeusDados />} />
-        <Route path="*" element={<Navigate to="/paciente" replace />} />
-      </Routes>
-    </Shell>
+    <SimularUsuario patch={simulando === 'analise' ? { status: 'pendente' } : null}>
+      <Shell abas={abas}>
+        <Routes>
+          <Route index element={<Inicio />} />
+          <Route path="agendar" element={<Agendar />} />
+          <Route path="conversas/*" element={<Conversas papel="paciente" base="/paciente/conversas" />} />
+          <Route path="assistente" element={<PaginaAssistente />} />
+          <Route path="planos" element={<Planos />} />
+          <Route path="dados" element={<MeusDados />} />
+          <Route path="*" element={<Navigate to="/paciente" replace />} />
+        </Routes>
+      </Shell>
+    </SimularUsuario>
   )
 }
 
@@ -61,9 +70,11 @@ function AguardandoLiberacao() {
 function Inicio() {
   const { usuario } = useAuth()
   const { toast, confirmar } = useFeedback()
+  const nav = useNavigate()
+  const agora = useAgora(10000)
   const [consultas, setConsultas] = useState(null)
-  const carregar = useCallback(() => api.listAppointments({ pacienteId: usuario.uid }).then(setConsultas).catch((e) => toast(e.message, 'erro')), [usuario.uid, toast])
-  useEffect(() => { carregar() }, [carregar])
+  // Em tempo real: quando a psicóloga confirma, o cartão muda na hora
+  useEffect(() => api.watchAppointments({ pacienteId: usuario.uid }, setConsultas, (e) => { toast(e.message, 'erro'); setConsultas([]) }), [usuario.uid, toast])
 
   const cancelar = async (c) => {
     const horas = (new Date(`${c.data}T${c.hora}:00`) - new Date()) / 36e5
@@ -73,7 +84,7 @@ function Inicio() {
       confirmar: 'Cancelar consulta', cancelar: 'Manter', perigo: true,
     })
     if (!ok) return
-    try { await api.updateAppointmentStatus(c.id, 'cancelado'); toast('Consulta cancelada'); carregar() } catch (e) { toast(e.message, 'erro') }
+    try { await api.updateAppointmentStatus(c.id, 'cancelado'); toast('Consulta cancelada') } catch (e) { toast(e.message, 'erro') }
   }
 
   if (consultas === null) return <Carregando />
@@ -82,6 +93,7 @@ function Inicio() {
   const proximas = consultas.filter((c) => c.data >= hoje && ['solicitado', 'confirmado'].includes(c.status)).sort(ordenar)
   const historico = consultas.filter((c) => !proximas.includes(c)).sort(ordenar).reverse()
   const [destaque, ...outras] = proximas
+  const janela = destaque && janelaChamada(destaque, 'paciente', agora)
 
   return (
     <div className="pagina">
@@ -99,12 +111,17 @@ function Inicio() {
                 <div>
                   <strong className="cap">{dataLonga(destaque.data)}</strong>
                   <span><Clock size={15} />{destaque.hora} – {fimSessao(destaque.hora, destaque.duracaoMin)}</span>
-                  <span>{destaque.modalidade === 'presencial' ? <MapPin size={15} /> : <Video size={15} />}{destaque.modalidade === 'presencial' ? perfil.enderecoConsultorio : 'Online — o link chega antes da sessão'}</span>
+                  <span>{destaque.modalidade === 'presencial' ? <MapPin size={15} /> : <Video size={15} />}{destaque.modalidade === 'presencial' ? perfil.enderecoConsultorio : 'Online — por videochamada aqui mesmo'}</span>
                 </div>
               </div>
               {destaque.status === 'solicitado' && <p className="cd-info">A {perfil.nomeCurto} vai confirmar seu horário em breve. Você será avisado(a).</p>}
+              {destaque.status === 'confirmado' && janela.online && !janela.aberta && (
+                <p className="cd-info">O botão para entrar na chamada aparece aqui {ANTECEDENCIA.paciente} minutos antes da sessão.</p>
+              )}
               <div className="cd-acoes">
-                <button className="btn-link claro" onClick={() => cancelar(destaque)}>Cancelar</button>
+                {!janela.aberta && <button className="btn-link claro" onClick={() => cancelar(destaque)}>Cancelar</button>}
+                <Link to="/paciente/conversas" className="btn btn-contorno-claro btn-pequeno"><MessagesSquare size={15} />Conversar</Link>
+                {janela.aberta && <Botao tamanho="pequeno" variante="claro" icone={Video} className="cd-entrar" onClick={() => nav(`/chamada/${destaque.id}`)}>Entrar na chamada</Botao>}
               </div>
             </div>
           ) : (
@@ -116,10 +133,10 @@ function Inicio() {
           )}
 
           <div className="atalhos">
-            <Link to="/paciente/agendar" className="atalho"><CalendarPlus size={22} /><span>Agendar</span></Link>
+            <Link to="/paciente/conversas" className="atalho"><MessagesSquare size={22} /><span>Conversar</span></Link>
             <Link to="/paciente/assistente" className="atalho"><Sparkles size={22} /><span>Assistente</span></Link>
             <a href={linkWhats(perfil.whatsapp)} target="_blank" rel="noreferrer" className="atalho"><MessageCircle size={22} /><span>WhatsApp</span></a>
-            <Link to="/paciente/dados" className="atalho"><User size={22} /><span>Meus dados</span></Link>
+            <Link to="/paciente/planos" className="atalho"><Star size={22} /><span>Planos</span></Link>
           </div>
 
           {outras.length > 0 && (

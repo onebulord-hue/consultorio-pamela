@@ -1,18 +1,20 @@
 // Telas da equipe (psicóloga e ADM reaproveitam os mesmos componentes).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ChevronLeft, ChevronRight, Phone, MessageCircle, Check, X, Clock, Video, MapPin, UserPlus,
-  CalendarDays, CalendarCheck, Hourglass, Users, Search, Copy, Ban, Plus, Save, CalendarX,
+  CalendarDays, CalendarCheck, Hourglass, Users, Search, Copy, Ban, Plus, Save, CalendarX, MessagesSquare,
 } from 'lucide-react'
 import {
   api, dataLonga, hojeIso, DIAS, MESES, deIso, somarDias, diasDaSemana, gradeMes, emQuanto,
-  fimSessao, periodo, isoData,
+  fimSessao, periodo, isoData, janelaChamada,
 } from '../../services/api'
 import {
   Selo, Vazio, Alerta, Carregando, Campo, linkWhats, Avatar, Botao, Sheet, Cabecalho, Segmentado,
-  useFeedback,
+  useFeedback, useAgora,
 } from '../../components/ui'
+import { useAuth } from '../../context/AuthContext'
+import { useAbrirConversa } from '../../components/Conversas'
 import { VERIFICAR_TELEFONE } from '../../config'
 import { formatarCpf, formatarTelefone, idadeEmAnos } from '../../services/validacao'
 
@@ -22,13 +24,21 @@ const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom d
 const primeiroNome = (n = '') => n.split(' ')[0]
 
 /* ------------------------------ dados ------------------------------ */
+/** Consultas em tempo real: pedidos novos e cancelamentos aparecem na hora. */
 export function useConsultas(psicologaId) {
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
-  const recarregar = useCallback(() => api.listAppointments(psicologaId ? { psicologaId } : {})
-    .then((l) => setLista(l.sort(ordenar))).catch((e) => setErro(e.message)), [psicologaId])
-  useEffect(() => { recarregar() }, [recarregar])
+  useEffect(() => api.watchAppointments(psicologaId ? { psicologaId } : {},
+    (l) => { setErro(''); setLista(l.sort(ordenar)) }, (e) => { setErro(e.message); setLista((x) => x || []) }), [psicologaId])
+  const recarregar = useCallback(() => {}, [])
   return { lista, erro, recarregar }
+}
+
+/** Abre a conversa da psicóloga logada com um paciente. */
+function useConversarCom() {
+  const { usuario } = useAuth()
+  const abrir = useAbrirConversa()
+  return (pacienteId, pacienteNome) => abrir({ pacienteId, psicologaId: usuario.uid, nomes: { [pacienteId]: pacienteNome, [usuario.uid]: usuario.nome } }, '/psicologa/conversas')
 }
 
 export function useUsuarios() {
@@ -66,9 +76,15 @@ function useAcoesConsulta(recarregar) {
 
 /* ------------------------- detalhe da consulta ------------------------- */
 function DetalheConsulta({ c, onFechar, agir }) {
+  const { usuario } = useAuth()
+  const nav = useNavigate()
+  const agora = useAgora(15000)
+  const conversar = useConversarCom()
   if (!c) return null
   const passou = new Date(`${c.data}T${c.hora}:00`) < new Date()
   const fazer = async (s) => { if (await agir(c, s)) onFechar() }
+  const minha = usuario.uid === c.psicologaId // o ADM vê a agenda, mas não entra na chamada nem no chat
+  const janela = janelaChamada(c, 'psicologa', agora)
   return (
     <Sheet aberto onFechar={onFechar} titulo="Consulta">
       <div className="det-paciente">
@@ -82,6 +98,14 @@ function DetalheConsulta({ c, onFechar, agir }) {
         <div>{c.modalidade === 'presencial' ? <MapPin size={18} /> : <Video size={18} />}<span>{c.modalidade === 'presencial' ? 'Presencial' : 'Online'}</span></div>
       </div>
       {c.observacao && <div className="det-obs"><small>Mensagem do paciente</small><p>“{c.observacao}”</p></div>}
+      {minha && janela.aberta && (
+        <Botao className="btn-bloco det-chamada" icone={Video} onClick={() => nav(`/chamada/${c.id}`)}>Entrar na chamada</Botao>
+      )}
+      {minha && (
+        <div className="det-contato um">
+          <Botao variante="fantasma" icone={MessagesSquare} onClick={() => { onFechar(); conversar(c.pacienteId, c.pacienteNome) }}>Conversar pelo chat</Botao>
+        </div>
+      )}
       <div className="det-contato">
         {c.pacienteTelefone && <a className="btn btn-fantasma" href={linkWhats(c.pacienteTelefone, `Olá, ${primeiroNome(c.pacienteNome)}! Sobre sua consulta de ${dataLonga(c.data)} às ${c.hora}:`)} target="_blank" rel="noreferrer"><MessageCircle size={18} />WhatsApp</a>}
         {c.pacienteTelefone && <a className="btn btn-fantasma" href={`tel:+55${c.pacienteTelefone}`}><Phone size={18} />Ligar</a>}
@@ -117,6 +141,9 @@ function CartaoConsulta({ c, onAbrir, agir, mostrarData }) {
 
 /* ------------------------------- HOJE ------------------------------- */
 export function Hoje({ psicologaId, nome, base = '/psicologa' }) {
+  const { usuario } = useAuth()
+  const nav = useNavigate()
+  const agora = useAgora(15000)
   const { lista, erro, recarregar } = useConsultas(psicologaId)
   const { lista: usuarios } = useUsuarios()
   const [aberta, setAberta] = useState(null)
@@ -154,6 +181,9 @@ export function Hoje({ psicologaId, nome, base = '/psicologa' }) {
                 <div><strong>{proxima.pacienteNome}</strong><span className="cap">{proxima.data === hoje ? 'Hoje' : dataLonga(proxima.data)} · {proxima.hora} – {fimSessao(proxima.hora, proxima.duracaoMin)}</span></div>
                 <span className="proxima-modal">{proxima.modalidade === 'presencial' ? <MapPin size={16} /> : <Video size={16} />}{proxima.modalidade === 'presencial' ? 'Presencial' : 'Online'}</span>
               </div>
+              {usuario.uid === proxima.psicologaId && janelaChamada(proxima, 'psicologa', agora).aberta && (
+                <Botao variante="claro" icone={Video} className="proxima-entrar" onClick={(e) => { e.stopPropagation(); nav(`/chamada/${proxima.id}`) }}>Entrar na chamada</Botao>
+              )}
             </div>
           )}
           <h2 className="titulo-secao">Agenda de hoje</h2>
@@ -369,7 +399,8 @@ function VisaoMes({ ref_, porDia, disp, irPara }) {
 const PAPEL = { admin: 'ADM', psicologa: 'Psicóloga', paciente: 'Paciente' }
 const ST_USUARIO = { aprovado: ['Liberado', 'verde'], pendente: ['Aguardando', 'amarelo'], bloqueado: ['Bloqueado', 'vermelho'] }
 
-export function Pacientes({ podeMudarPapel = false }) {
+export function Pacientes({ podeMudarPapel = false, podeConversar = false }) {
+  const conversar = useConversarCom()
   const { lista, erro, recarregar } = useUsuarios()
   const { lista: consultas } = useConsultas()
   const { toast, confirmar } = useFeedback()
@@ -441,6 +472,11 @@ export function Pacientes({ podeMudarPapel = false }) {
                 {sel.contatoEmergencia && <div><dt>Emergência</dt><dd>{sel.contatoEmergencia.nome} · {formatarTelefone(sel.contatoEmergencia.telefone)}</dd></div>}
                 {sel.responsavel && <div><dt>Responsável</dt><dd>{sel.responsavel.nome} · CPF {formatarCpf(sel.responsavel.cpf)}</dd></div>}
               </dl>
+              {podeConversar && sel.role === 'paciente' && sel.status === 'aprovado' && (
+                <div className="det-contato um">
+                  <Botao variante="fantasma" icone={MessagesSquare} onClick={() => { setAberto(null); conversar(sel.uid, sel.nome) }}>Conversar pelo chat</Botao>
+                </div>
+              )}
               <div className="det-contato">
                 {sel.telefone && <a className="btn btn-fantasma" href={linkWhats(sel.telefone)} target="_blank" rel="noreferrer"><MessageCircle size={18} />WhatsApp</a>}
                 {sel.telefone && <a className="btn btn-fantasma" href={`tel:+55${sel.telefone}`}><Phone size={18} />Ligar</a>}
