@@ -39,7 +39,7 @@ export const perfil = {
   ],
 
   passos: [
-    { titulo: 'Crie sua conta', texto: 'Faça o cadastro com seus dados e confirme e-mail e telefone.' },
+    { titulo: 'Crie sua conta', texto: 'Faça o cadastro com seus dados e confirme seu e-mail.' },
     { titulo: 'Liberação do acesso', texto: 'Seu cadastro é analisado e a área do paciente é liberada.' },
     { titulo: 'Escolha o horário', texto: 'Veja os horários livres e marque pelo site ou pelo aplicativo.' },
     { titulo: 'Primeira sessão', texto: 'Um primeiro encontro para nos conhecermos e entendermos sua demanda.' },
