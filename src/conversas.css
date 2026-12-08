@@ -3,11 +3,10 @@
    CONVERSAS — chat em tempo real paciente ↔ psicóloga
    ================================================================= */
 .conversas { max-width: 1180px; }
-.conv-painel {
+.conv-painel, .conv-painel.cartao {
   display: grid; grid-template-columns: 340px minmax(0, 1fr); padding: 0; overflow: hidden;
-  height: calc(100dvh - 2 * clamp(20px, 3.5vw, 40px)); min-height: 520px;
+  height: calc(100dvh - 160px); min-height: 420px; /* no computador a altura vem de .shell.altura-fixa */
 }
-.shell.vendo-como .conv-painel { height: calc(100dvh - 2 * clamp(20px, 3.5vw, 40px) - 42px); }
 
 /* lista */
 .conv-lista { border-right: 1px solid var(--borda); display: flex; flex-direction: column; min-height: 0; background: #fff; }
@@ -120,8 +119,7 @@
 
 /* ---------------- celular ---------------- */
 @media (max-width: 900px) {
-  .conv-painel { display: block; height: auto; min-height: 0; border: 0; box-shadow: none; border-radius: 0; background: transparent; overflow: visible; }
-  .shell.vendo-como .conv-painel { height: auto; }
+  .conv-painel, .conv-painel.cartao { display: block; height: auto; min-height: 0; border: 0; box-shadow: none; border-radius: 0; background: transparent; overflow: visible; }
   .conv-lista { border-right: 0; background: transparent; }
   .conv-lista-topo { padding: 0 0 .8rem; }
   .busca.conv-busca { margin: 0 0 .7rem; }

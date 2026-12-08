@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
-import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox, Eye } from 'lucide-react'
+import { LogOut, X, CheckCircle2, AlertCircle, Info, Inbox, Eye, ChevronDown } from 'lucide-react'
 import { api, STATUS_CONSULTA } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { MODO_DEMO, TARGET } from '../config'
@@ -182,6 +182,44 @@ export function useAgora(intervalo = 10000) {
   return agora
 }
 
+/** Botão da conta (avatar) com menu: nome, e-mail, papel e "Sair". */
+function MenuUsuario({ usuario, detalhe, sair }) {
+  const [aberto, setAberto] = useState(false)
+  const ref = useRef(null)
+  const { pathname } = useLocation()
+  useEffect(() => { setAberto(false) }, [pathname])
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e) => { if (!ref.current?.contains(e.target)) setAberto(false) }
+    const esc = (e) => { if (e.key === 'Escape') setAberto(false) }
+    document.addEventListener('pointerdown', fora)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', esc) }
+  }, [aberto])
+  const papel = PAPEL[usuario.role]
+  return (
+    <div className="menu-usuario" ref={ref}>
+      <button className="menu-usuario-btn" onClick={() => setAberto((a) => !a)} aria-haspopup="menu" aria-expanded={aberto} aria-label="Conta">
+        <Avatar nome={usuario.nome} tamanho={36} />
+        <span className="menu-usuario-nome"><strong>{usuario.nome?.split(' ')[0]}</strong><small>{papel}</small></span>
+        <ChevronDown size={16} className="menu-usuario-seta" />
+      </button>
+      {aberto && (
+        <div className="menu-usuario-pop" role="menu">
+          <div className="menu-usuario-cab">
+            <Avatar nome={usuario.nome} tamanho={42} />
+            <span><strong>{usuario.nome}</strong>{usuario.email && <small>{usuario.email}</small>}</span>
+          </div>
+          <span className="menu-usuario-papel">{papel}{detalhe && ` · ${detalhe}`}</span>
+          <button role="menuitem" className="menu-usuario-item" onClick={() => { setAberto(false); sair() }}>
+            <LogOut size={17} /> Sair da conta
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** `previa`: conteúdo extra na faixa de pré-visualização do ADM (ex.: escolher a psicóloga). */
 export function Shell({ abas, children, previa }) {
   const { usuario } = useAuth()
@@ -192,50 +230,49 @@ export function Shell({ abas, children, previa }) {
   const area = areaAtual(pathname)
   const vendoComo = ehAdmin && area !== 'admin'
   const emConversa = /\/conversas\/[^/]+/.test(pathname)
+  // Telas que ocupam a altura toda no computador (chat e assistente)
+  const alturaFixa = /\/(conversas|assistente)(\/|$)/.test(pathname)
   const naoLidas = abas.reduce((s, a) => s + (a.badge || 0), 0)
   useEffect(() => { document.title = naoLidas ? `(${naoLidas}) ${TITULO}` : TITULO; return () => { document.title = TITULO } }, [naoLidas])
   const sair = async () => {
     if (!(await confirmar({ titulo: 'Sair da conta?', confirmar: 'Sair' }))) return
     await api.signOut(); nav('/entrar')
   }
+  const classes = ['shell', !abas.length && 'sem-abas', emConversa && 'em-conversa', vendoComo && 'vendo-como', alturaFixa && 'altura-fixa']
   return (
-    <div className={'shell' + (abas.length ? '' : ' sem-abas') + (emConversa ? ' em-conversa' : '') + (vendoComo ? ' vendo-como' : '')}>
-      <aside className="lateral">
-        <Logo />
-        {ehAdmin && <VerComo />}
-        <nav className="lateral-nav">
-          {abas.map((a) => (
-            <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'lateral-item' + (isActive ? ' ativo' : '')}>
-              <a.icone size={20} /><span>{a.rotulo}</span>{a.badge > 0 && <b className="badge">{a.badge}</b>}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="lateral-usuario">
-          <Avatar nome={usuario.nome} tamanho={36} />
-          <span><strong>{usuario.nome?.split(' ')[0]}</strong><small>{PAPEL[usuario.role]}{vendoComo && ` · vendo como ${PAPEL[area]?.toLowerCase()}`}</small></span>
-          <button className="icone-btn" onClick={sair} aria-label="Sair" title="Sair"><LogOut size={18} /></button>
-        </div>
-      </aside>
-
-      <div className="principal">
-        <FaixaDemo />
-        <header className="barra-topo">
-          <Logo compacto />
-          {ehAdmin ? <span className="barra-topo-nome"><VerComo compacto /></span> : <span className="barra-topo-nome">{perfil.nomeCurto}</span>}
-          <button className="barra-topo-usuario" onClick={sair} aria-label="Sair">
-            <Avatar nome={usuario.nome} tamanho={34} />
-          </button>
-        </header>
-        {vendoComo && (
-          <div className="faixa-previa">
-            <Eye size={16} />
-            <span>Você está vendo a tela {area === 'psicologa' ? 'da psicóloga' : 'do paciente'}. O que for feito aqui é real.</span>
-            {previa}
-            <Link to="/admin">Voltar ao ADM</Link>
+    <div className={classes.filter(Boolean).join(' ')}>
+      <FaixaDemo />
+      <header className="topo">
+        <div className="topo-barra">
+          <Logo />
+          {!ehAdmin && <span className="topo-nome">{perfil.nomeCurto}</span>}
+          {abas.length > 0 && (
+            <nav className="topo-abas" aria-label="Seções">
+              {abas.map((a) => (
+                <NavLink key={a.para} to={a.para} end={a.end} className={({ isActive }) => 'topo-aba' + (isActive ? ' ativo' : '')}>
+                  <a.icone size={18} />
+                  <span className="topo-aba-rotulo">{a.rotulo}</span>
+                  <span className="topo-aba-curto">{a.rotuloCurto || a.rotulo}</span>
+                  {a.badge > 0 && <b className="badge">{a.badge}</b>}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+          <div className="topo-dir">
+            {ehAdmin && <VerComo compacto />}
+            <MenuUsuario usuario={usuario} sair={sair} detalhe={vendoComo && `vendo como ${PAPEL[area]?.toLowerCase()}`} />
           </div>
-        )}
-        <main className="conteudo">{children}</main>
-      </div>
+        </div>
+      </header>
+      {vendoComo && (
+        <div className="faixa-previa">
+          <Eye size={16} />
+          <span>Você está vendo a tela {area === 'psicologa' ? 'da psicóloga' : 'do paciente'}. O que for feito aqui é real.</span>
+          {previa}
+          <Link to="/admin">Voltar ao ADM</Link>
+        </div>
+      )}
+      <main className="conteudo">{children}</main>
 
       {abas.length > 0 && (
         <nav className="nav-inferior">

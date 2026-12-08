@@ -1,7 +1,7 @@
 {
   "name": "consultorio-pamela",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,6 @@
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"
   },
-  "novidades": "Chat em tempo real com a psicóloga e videochamada da sessão dentro do app, com sala de espera.",
+  "novidades": "Novo visual: barra superior arredondada com as abas no tablet deitado e no computador, e novo menu da conta.",
   "atualizacaoObrigatoria": false
 }

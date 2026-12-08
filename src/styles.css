@@ -24,7 +24,6 @@
   --sombra-3: 0 20px 60px rgba(20, 35, 28, .2);
   --serif: 'Fraunces', Georgia, serif;
   --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --lateral: 248px;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
@@ -150,20 +149,50 @@ code { background: var(--p-claro); padding: .1em .4em; border-radius: 6px; font-
 /* =================================================================
    ÁREAS LOGADAS — estrutura
    ================================================================= */
-.shell { min-height: 100vh; }
-.lateral { position: fixed; inset: 0 auto 0 0; width: var(--lateral); background: var(--sup); border-right: 1px solid var(--borda); display: flex; flex-direction: column; padding: 1.2rem .9rem; gap: 1.6rem; z-index: 30; }
-.lateral .logo { padding: 0 .4rem; }
-.lateral-nav { display: flex; flex-direction: column; gap: .2rem; flex: 1; }
-.lateral-item { display: flex; align-items: center; gap: .8rem; padding: .7rem .8rem; border-radius: 12px; color: var(--suave); text-decoration: none; font-weight: 550; font-size: .95rem; transition: .15s; }
-.lateral-item:hover { background: var(--fundo); color: var(--texto); }
-.lateral-item.ativo { background: var(--p-claro); color: var(--p-escuro); }
-.lateral-item .badge { margin-left: auto; }
-.lateral-usuario { display: flex; align-items: center; gap: .6rem; padding: .7rem .5rem; border-top: 1px solid var(--borda); }
-.lateral-usuario span { flex: 1; min-width: 0; line-height: 1.25; }
-.lateral-usuario strong { display: block; font-size: .9rem; }
-.lateral-usuario small { color: var(--suave); font-size: .78rem; }
-.principal { margin-left: var(--lateral); min-height: 100vh; display: flex; flex-direction: column; }
-.shell.sem-abas .lateral-nav { visibility: hidden; }
+.shell { --margem: clamp(20px, 3.5vw, 40px); min-height: 100vh; min-height: 100dvh; }
+/* Barra superior. No computador e no tablet deitado ela flutua, com bordas arredondadas e as
+   abas no meio; no celular vira a barra simples de sempre e as abas ficam embaixo. */
+.topo { position: sticky; top: 0; z-index: 30; padding: 12px var(--margem) 0; background: linear-gradient(var(--fundo) 12px, transparent 12px); }
+.topo-barra {
+  max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 1rem; min-height: 64px;
+  padding: .55rem .6rem .55rem 1rem; background: rgba(255, 255, 255, .86);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+  border: 1px solid rgba(220, 226, 222, .95); border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(20, 35, 28, .05), 0 14px 34px -14px rgba(20, 35, 28, .2);
+}
+.topo-barra > .logo { flex: 0 0 auto; }
+.topo-barra .logo-marca { width: 38px; height: 38px; font-size: 1.2rem; border-radius: 12px; }
+.topo-nome { display: none; }
+.topo-abas { flex: 0 1 auto; min-width: 0; margin: 0 auto; display: flex; gap: 2px; padding: 4px; background: var(--fundo); border: 1px solid var(--borda); border-radius: 999px; overflow-x: auto; scrollbar-width: none; }
+.topo-abas::-webkit-scrollbar { display: none; }
+.topo-aba { display: inline-flex; align-items: center; gap: .5rem; padding: .52rem 1rem; border-radius: 999px; color: var(--suave); text-decoration: none; font-weight: 600; font-size: .9rem; white-space: nowrap; flex-shrink: 0; transition: background .18s, color .18s, box-shadow .18s; }
+.topo-aba:hover { color: var(--texto); background: rgba(255, 255, 255, .9); }
+.topo-aba.ativo { background: var(--p); color: #fff; box-shadow: 0 6px 14px -6px rgba(47, 111, 94, .65); }
+.topo-aba svg { flex-shrink: 0; }
+.topo-aba-curto { display: none; }
+.topo-dir { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: .6rem; }
+.shell.sem-abas .topo-dir { margin-left: auto; }
+.topo .ver-como.compacto select { max-width: 150px; }
+.shell.vendo-como .menu-usuario-nome { display: none; }
+/* conta (avatar) */
+.menu-usuario { position: relative; }
+.menu-usuario-btn { display: flex; align-items: center; gap: .55rem; border: 0; background: none; padding: .25rem .55rem .25rem .25rem; border-radius: 999px; text-align: left; transition: background .15s; }
+.menu-usuario-btn:hover, .menu-usuario-btn[aria-expanded="true"] { background: var(--fundo); }
+.menu-usuario-nome { line-height: 1.2; }
+.menu-usuario-nome strong { display: block; font-size: .88rem; }
+.menu-usuario-nome small { color: var(--suave); font-size: .75rem; }
+.menu-usuario-seta { color: var(--suave); transition: transform .2s; }
+.menu-usuario-btn[aria-expanded="true"] .menu-usuario-seta { transform: rotate(180deg); }
+.menu-usuario-pop { position: absolute; right: 0; top: calc(100% + 10px); width: 270px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra-3); padding: .45rem; z-index: 50; transform-origin: top right; animation: menu-entra .16s ease-out; }
+.menu-usuario-cab { display: flex; align-items: center; gap: .7rem; padding: .6rem .6rem .5rem; }
+.menu-usuario-cab span { min-width: 0; line-height: 1.25; }
+.menu-usuario-cab strong, .menu-usuario-cab small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-usuario-cab strong { font-size: .93rem; }
+.menu-usuario-cab small { color: var(--suave); font-size: .78rem; }
+.menu-usuario-papel { display: block; width: fit-content; margin: 0 .6rem .55rem; padding: .25rem .6rem; border-radius: 8px; background: var(--p-claro); color: var(--p-escuro); font-size: .76rem; font-weight: 600; }
+.menu-usuario-item { display: flex; align-items: center; gap: .6rem; width: 100%; border: 0; border-top: 1px solid var(--borda); background: none; padding: .75rem .65rem; border-radius: 0 0 12px 12px; color: var(--vermelho-t); font-weight: 600; font-size: .9rem; text-align: left; }
+.menu-usuario-item:hover { background: var(--vermelho); }
+@keyframes menu-entra { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 /* ADM: "Ver como" e faixa de pré-visualização */
 .ver-como { position: relative; display: flex; align-items: center; gap: .45rem; margin: -.7rem .1rem -.4rem; padding: .55rem .7rem; border-radius: 12px; background: var(--roxo); color: var(--roxo-t); font-size: .85rem; font-weight: 600; cursor: pointer; font-family: var(--sans); }
 .ver-como:focus-within { box-shadow: 0 0 0 2.5px var(--roxo-t); }
@@ -177,8 +206,7 @@ code { background: var(--p-claro); padding: .1em .4em; border-radius: 6px; font-
 .faixa-previa span { flex: 1; min-width: 200px; }
 .faixa-previa a { color: inherit; font-weight: 700; white-space: nowrap; }
 .faixa-previa select { border: 1px solid #cfc5ef; background: #fff; border-radius: 8px; padding: .28rem .5rem; font-size: .82rem; color: var(--roxo-t); font-weight: 600; }
-.barra-topo { display: none; }
-.conteudo { flex: 1; padding: clamp(20px, 3.5vw, 40px); }
+.conteudo { flex: 1; padding: clamp(18px, 2.4vw, 28px) var(--margem) var(--margem); }
 .pagina { max-width: 1040px; margin: 0 auto; }
 .pagina.larga { max-width: 1280px; }
 .pagina.estreita { max-width: 640px; }
@@ -545,12 +573,17 @@ a.metrica:hover { border-color: var(--p-medio); }
   .hoje-grade { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
-  .lateral { display: none; }
-  .principal { margin-left: 0; }
-  .barra-topo { display: flex; align-items: center; gap: .7rem; position: sticky; top: 0; z-index: 25; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--borda); padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top)); }
-  .barra-topo .logo-marca { width: 34px; height: 34px; font-size: 1.1rem; border-radius: 10px; }
-  .barra-topo-nome { flex: 1; font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: var(--p-escuro); }
-  .barra-topo-usuario { border: 0; background: none; padding: 0; border-radius: 50%; }
+  .topo { padding: 0; background: none; z-index: 25; }
+  .topo-barra { max-width: none; min-height: 0; gap: .7rem; padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top)); background: rgba(255,255,255,.92); border: 0; border-bottom: 1px solid var(--borda); border-radius: 0; box-shadow: none; }
+  .topo-barra > .logo { flex: 0 0 auto; min-width: 0; }
+  .topo .logo > span:not(.logo-marca) { display: none; }
+  .topo-barra .logo-marca { width: 34px; height: 34px; font-size: 1.1rem; border-radius: 10px; }
+  .topo-nome { display: block; flex: 1; min-width: 0; font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: var(--p-escuro); }
+  .topo-abas { display: none; }
+  .topo-dir { flex: 0 1 auto; min-width: 0; margin-left: auto; gap: .5rem; }
+  .menu-usuario-btn { padding: 0; }
+  .menu-usuario-btn:hover, .menu-usuario-btn[aria-expanded="true"] { background: none; }
+  .menu-usuario-nome, .menu-usuario-seta { display: none; }
   .nav-inferior { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; display: flex; background: rgba(255,255,255,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--borda); padding: .35rem .25rem; padding-bottom: max(.35rem, env(safe-area-inset-bottom)); }
   .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .15rem; text-decoration: none; color: var(--suave); font-size: .68rem; font-weight: 600; padding: .3rem 0; }
   .nav-icone { position: relative; width: 56px; height: 30px; display: grid; place-items: center; border-radius: 999px; transition: .15s; }
@@ -563,7 +596,27 @@ a.metrica:hover { border-color: var(--p-medio); }
   .toasts { bottom: 90px; }
   .agendar-grade { grid-template-columns: 1fr; }
 }
-@media (min-width: 901px) { .nav-inferior { display: none; } }
+@media (min-width: 901px) {
+  .nav-inferior { display: none; }
+  /* faixa do "Ver como" do ADM: cartão arredondado logo abaixo da barra */
+  .faixa-previa { width: calc(100% - 2 * var(--margem)); max-width: 1320px; margin: .7rem auto 0; padding: .5rem 1rem; border: 1px solid #ddd5f3; border-radius: 14px; }
+  /* chat e assistente ocupam a altura da tela, sem rolar a página */
+  .shell.altura-fixa { height: 100vh; height: 100dvh; min-height: 540px; display: flex; flex-direction: column; }
+  .shell.altura-fixa > :not(.conteudo) { flex-shrink: 0; }
+  .shell.altura-fixa .conteudo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .shell.altura-fixa .conteudo > .pagina { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+  .shell.altura-fixa .conv-painel, .shell.altura-fixa .chat-cartao { flex: 1; min-height: 0; height: auto; }
+  .shell.altura-fixa .pagina-chat { height: auto; }
+}
+/* tablet deitado e telas médias: abas com nome curto, logo e conta só com o ícone */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .topo-barra { gap: .6rem; padding-left: .7rem; }
+  .topo .logo > span:not(.logo-marca) { display: none; }
+  .topo-aba { padding: .5rem .85rem; gap: .45rem; }
+  .topo-aba-rotulo { display: none; }
+  .topo-aba-curto { display: inline; }
+  .menu-usuario-nome { display: none; }
+}
 @media (max-width: 600px) {
   h1 { font-size: 1.45rem; }
   .grade-2 { grid-template-columns: 1fr; }
