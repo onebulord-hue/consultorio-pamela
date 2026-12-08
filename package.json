@@ -1,7 +1,7 @@
 {
   "name": "consultorio-pamela",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,6 @@
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"
   },
-  "novidades": "Novo visual: barra superior arredondada com as abas no tablet deitado e no computador, e novo menu da conta.",
+  "novidades": "Nova tela de entrar e de cadastro, mais bonita e centralizada no celular, tablet e computador.",
   "atualizacaoObrigatoria": false
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
-import { Logo, Campo, Alerta, FaixaDemo } from '../components/ui'
+import { Campo, Alerta } from '../components/ui'
+import { TelaAuth } from '../components/TelaAuth'
 import {
   cpfValido, formatarCpf, formatarTelefone, celularValido, emailValido, somenteDigitos, idadeEmAnos,
 } from '../services/validacao'
@@ -89,11 +90,7 @@ export default function Cadastro() {
   }
 
   return (
-    <div className="tela-auth">
-      <FaixaDemo />
-      <div className="auth-cartao largo">
-        <Logo />
-        <h1>Criar conta de paciente</h1>
+    <TelaAuth largo titulo="Criar sua conta" subtitulo="Leva poucos minutos. Depois é só marcar sua primeira sessão.">
         <div className="progresso">
           {['Seus dados', 'Endereço', 'Confirmação'].map((t, i) => (
             <span key={t} className={passo === i + 1 ? 'ativo' : passo > i + 1 ? 'feito' : ''}>{i + 1}. {t}</span>
@@ -109,7 +106,7 @@ export default function Cadastro() {
               <Campo rotulo="Data de nascimento" erro={erros.nascimento}><input type="date" value={f.nascimento} onChange={(e) => set('nascimento', e.target.value)} /></Campo>
             </div>
             <Campo rotulo="E-mail" erro={erros.email} dica="Enviaremos um link de confirmação."><input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" /></Campo>
-            <Campo rotulo="Celular (WhatsApp)" erro={erros.telefone} dica="Você receberá um código por SMS para confirmar."><input inputMode="tel" value={f.telefone} onChange={(e) => set('telefone', formatarTelefone(e.target.value))} placeholder="(11) 98765-4321" autoComplete="tel-national" /></Campo>
+            <Campo rotulo="Celular (WhatsApp)" erro={erros.telefone} dica="Usado para falar com você sobre as sessões."><input inputMode="tel" value={f.telefone} onChange={(e) => set('telefone', formatarTelefone(e.target.value))} placeholder="(11) 98765-4321" autoComplete="tel-national" /></Campo>
             <div className="linha-2">
               <Campo rotulo="Senha" erro={erros.senha}><input type="password" value={f.senha} onChange={(e) => set('senha', e.target.value)} autoComplete="new-password" /></Campo>
               <Campo rotulo="Repita a senha" erro={erros.senha2}><input type="password" value={f.senha2} onChange={(e) => set('senha2', e.target.value)} autoComplete="new-password" /></Campo>
@@ -175,7 +172,6 @@ export default function Cadastro() {
           </form>
         )}
         <p className="auth-rodape">Já tem conta? <Link to="/entrar">Entrar</Link></p>
-      </div>
-    </div>
+    </TelaAuth>
   )
 }

@@ -111,11 +111,75 @@ code { background: var(--p-claro); padding: .1em .4em; border-radius: 6px; font-
 /* =================================================================
    LOGIN / CADASTRO
    ================================================================= */
-.tela-auth { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; background: radial-gradient(ellipse at 20% 0%, #e7eee9, transparent 55%), var(--fundo); }
-.auth-cartao { width: min(440px, 100%); background: #fff; border-radius: 22px; padding: 2rem; box-shadow: var(--sombra-2); margin-top: 3vh; }
-.auth-cartao.largo { width: min(620px, 100%); }
-.auth-cartao h1 { margin-top: 1.4rem; }
+/* ---------- entrar / cadastro ---------- */
+.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--fundo); }
+.auth-tela { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+.auth-marca { display: none; }
+.auth-lado {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+  padding: max(28px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 60% at 50% -8%, #d3e7de 0, rgba(211, 231, 222, 0) 60%),
+    radial-gradient(70% 45% at 105% 108%, #f3e2d8 0, rgba(243, 226, 216, 0) 70%),
+    var(--fundo);
+}
+.auth-cartao { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 2rem 1.6rem 1.6rem; border: 1px solid rgba(220, 226, 222, .8); box-shadow: 0 2px 4px rgba(20, 35, 28, .04), 0 24px 60px -24px rgba(20, 35, 28, .22); }
+.auth-cartao.largo { width: min(640px, 100%); }
+.auth-cab { text-align: center; margin-bottom: 1.6rem; }
+.auth-cab-logo { display: flex; justify-content: center; margin-bottom: 1.3rem; }
+.auth-cab-logo .logo { flex-direction: column; gap: .55rem; text-align: center; }
+.auth-cab-logo .logo-marca { width: 60px; height: 60px; font-size: 1.8rem; border-radius: 18px; box-shadow: 0 10px 24px -10px rgba(47, 111, 94, .7); }
+.auth-cab-logo .logo strong { font-size: 1.3rem; }
+.auth-cab h1 { font-size: 1.55rem; margin: 0 0 .35rem; }
+.auth-cab p { color: var(--suave); margin: 0 auto; max-width: 32ch; font-size: .97rem; }
+.auth .campo input, .auth .campo select { min-height: 50px; border-radius: 14px; font-size: 1rem; background: #fbfcfb; }
+.auth .campo input:focus, .auth .campo select:focus { background: #fff; }
+.auth .campo-rotulo { font-size: .85rem; }
+.auth .btn-fantasma { border-radius: 14px; }
+.btn-auth { min-height: 52px; border-radius: 14px; font-size: 1rem; }
+.entrada-icone { position: relative; display: block; }
+.entrada-icone-ic { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #8a958f; pointer-events: none; transition: color .15s; }
+.campo .entrada-icone input { padding-left: 2.85rem; }
+.campo .entrada-icone.com-olho input { padding-right: 3rem; }
+.entrada-icone:focus-within .entrada-icone-ic { color: var(--p); }
+.entrada-olho { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--suave); display: grid; place-items: center; }
+.entrada-olho:hover { background: var(--fundo); color: var(--texto); }
+.auth-form { gap: .95rem; }
+.auth-esqueci { display: flex; justify-content: flex-end; margin: -.45rem 0 -.2rem; }
+.auth-esqueci .btn-link { font-size: .86rem; font-weight: 600; text-decoration: none; padding: .2em 0; }
+.auth-esqueci .btn-link:hover { text-decoration: underline; }
+.auth-divisor { display: flex; align-items: center; gap: .8rem; margin: 1.4rem 0 1rem; color: var(--suave); font-size: .84rem; }
+.auth-divisor::before, .auth-divisor::after { content: ''; flex: 1; height: 1px; background: var(--borda); }
 .auth-rodape { text-align: center; margin: 1.4rem 0 0; color: var(--suave); }
+.auth-seguro { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--suave); font-size: .78rem; }
+/* computador e tablet deitado: painel da marca à esquerda */
+@media (min-width: 900px) {
+  .auth-tela { grid-template-columns: minmax(340px, .9fr) minmax(0, 1.1fr); padding: 16px; gap: 16px; }
+  .auth-marca {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; border-radius: 28px; padding: clamp(28px, 4vw, 52px); color: #fff; position: sticky; top: 16px; align-self: start; min-height: calc(100dvh - 32px); overflow: hidden;
+    background: radial-gradient(90% 70% at 100% 0%, rgba(255, 255, 255, .14), transparent 60%), linear-gradient(155deg, #3a7d6a 0%, var(--p) 45%, #1f4d40 100%);
+  }
+  .auth-marca::after { content: ''; position: absolute; width: 420px; height: 420px; right: -160px; bottom: -180px; border-radius: 50%; border: 60px solid rgba(255, 255, 255, .06); pointer-events: none; }
+  .auth-marca .logo { color: #fff; }
+  .auth-marca .logo-marca { background: #fff; color: var(--p); }
+  .auth-marca .logo strong { color: #fff; }
+  .auth-marca .logo small { color: rgba(255, 255, 255, .75); }
+  .auth-marca h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(1.8rem, 2.8vw, 2.6rem); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 1.6rem; max-width: 15ch; }
+  .auth-marca ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .9rem; }
+  .auth-marca li { display: flex; align-items: center; gap: .8rem; font-size: 1rem; color: rgba(255, 255, 255, .92); }
+  .auth-marca li span { width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .14); display: grid; place-items: center; flex-shrink: 0; }
+  .auth-marca small { display: flex; align-items: center; gap: .5rem; color: rgba(255, 255, 255, .78); font-size: .85rem; position: relative; z-index: 1; }
+  .auth-lado { background: none; padding: 24px; }
+  .auth-cartao { box-shadow: none; border: 0; background: transparent; padding: 0; width: min(400px, 100%); }
+  .auth-cartao.largo { width: min(600px, 100%); }
+  .auth-cab { text-align: left; }
+  .auth-cab p { margin: 0; }
+  .auth-cab-logo { display: none; }
+  .auth-cab h1 { font-size: 1.9rem; }
+  .auth-seguro { display: none; }
+}
+/* telas baixas (celular deitado) */
+@media (max-height: 560px) and (orientation: landscape) { .auth-lado { justify-content: flex-start; } .auth-cab-logo { display: none; } }
 .demo-contas { margin-top: 1.4rem; padding: 1rem; border-radius: var(--raio); background: var(--p-claro); font-size: .85rem; text-align: center; }
 .demo-contas strong { display: block; margin-bottom: .4rem; }
 .progresso { display: flex; gap: .4rem; margin: 1rem 0 1.4rem; font-size: .8rem; }
@@ -621,7 +685,6 @@ a.metrica:hover { border-color: var(--p-medio); }
   h1 { font-size: 1.45rem; }
   .grade-2 { grid-template-columns: 1fr; }
   .linha-2 { flex-direction: column; }
-  .auth-cartao { padding: 1.4rem; }
   .metricas { gap: .6rem; }
   .metrica { padding: .8rem; gap: .6rem; }
   .metrica-icone { width: 36px; height: 36px; }
